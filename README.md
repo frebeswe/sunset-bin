@@ -15,6 +15,7 @@ the whole program.
 | `SHA256SUMS` | the checksums of the two programs: `sha256sum -c SHA256SUMS` (Linux) |
 | `LICENSE` | the GNU Affero General Public License, version 3, which the programs are under (or any later version, at your option) |
 | `LICENSE-mbedtls` | the licence of Mbed TLS, which is built into the programs |
+| `LICENSE-mingw-w64` | the notices of the MinGW-w64 runtime, which is linked into `windows/sunset.exe` |
 
 ## Run it
 
@@ -97,4 +98,5 @@ Copyright (C) 2026 Fredrik Berglund
 Sunset is free software under the [GNU Affero General Public License, version 3](LICENSE), or (at your option) any later
 version. The source code of the programs
 in this repository is at https://github.com/frebeswe/sunset, and `VERSION` names the commit that they were built from, so the source of exactly
-these programs is that commit. The programs contain Mbed TLS, whose licence is in [LICENSE-mbedtls](LICENSE-mbedtls).
+these programs is that commit. The programs contain Mbed TLS, whose licence is in [LICENSE-mbedtls](LICENSE-mbedtls), and
+`windows/sunset.exe` the MinGW-w64 runtime, whose notices are in [LICENSE-mingw-w64](LICENSE-mingw-w64).

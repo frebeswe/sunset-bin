@@ -197,7 +197,7 @@ HTTP/1.1 with JSON, implemented in sunset itself. TLS is described in section 7.
 | Request | Meaning |
 |---|---|
 | `GET /` | Sunset Studio (one page, built into the program). |
-| `GET /v1/health` | `{"status":"ok","version":"…","build":"build 0a8c345, last change …"}`. No token needed. |
+| `GET /v1/health` | `{"status":"ok","version":"…","build":"build 0a8c345, last change …","license":"Copyright (C) …\nLicense: …"}`. No token needed. |
 | `POST /v1/sessions` | Log in. Body `{"client":"alice-laptop"}`. Answer `{"session":"…","expires_in":60,"context":"…","mode":"write","admin":true,"platform":"Linux"}`: `platform` is the operating system of the server (`Linux`, `Windows`), which the shell and Sunset Studio show; the context fields are in `docs/contexts.md`, section 5. |
 | `DELETE /v1/sessions/{id}` | Log out; releases the locks of the session. |
 | `POST /v1/sessions/{id}/ping` | Keep the session alive. |

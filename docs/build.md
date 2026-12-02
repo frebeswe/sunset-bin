@@ -133,14 +133,20 @@ Development is on the branch `dev`, and `main` is updated at a release.
 building it: `linux/sunset` and `windows/sunset.exe` (release builds of both, whatever `OS` and `MODE` say, and without the copy to
 `WIN_DEST`), `docs/` (the documents, with their links to the rest of the source made to point to the source repository), a README
 for people who download (`packaging/bin/README.md`), `VERSION` (the version, the build and the glibc that the Linux program needs),
-`SHA256SUMS`, and the licences: `LICENSE` (the GNU Affero General Public License, version 3 or any later version, which Sunset is under) and
-`LICENSE-mbedtls`, since Mbed TLS is built into the programs. The work is done by `tools/publish-bin.sh`.
+`SHA256SUMS`, and the licences: `LICENSE` (the GNU Affero General Public License, version 3 or any later version, which Sunset is under),
+`LICENSE-mbedtls`, since Mbed TLS is built into the programs, and `LICENSE-mingw-w64`, since `sunset.exe` is linked statically with the MinGW-w64 runtime,
+whose licence asks that its notices come with the program in binary form (the file is the one of the runtime's own repository, `packaging/bin/LICENSE-mingw-w64`).
+The Linux program is linked dynamically with the system's C library, which is not shipped. The work is done by `tools/publish-bin.sh`.
 
 - The script **refuses a working tree with changes that are not committed** (`ALLOW_DIRTY=1` overrides): the programs would say
   `-dirty`, and could not be built again from the repository. The commit in `VERSION` is then the source of the programs, which is
   what the licence asks to be possible to get.
 - It **needs the address of the source** (the remote `origin`, or `SOURCE_URL`), for the same reason, and `SOURCE_BRANCH` (`main`)
   says which branch the links use.
+- **A notice in every source file.** `make license-check` (also part of `make lint`) goes through the C sources and headers,
+  the scripts, the resource file and the `Makefile`, and names each one that does not begin with the notice. A new file
+  is given the notice when it is made. The program shows the same notice itself: `sunset --version`, the banner and the
+  command `version` of the shell, and Sunset Studio (the field `license` of `GET /v1/health`).
 - It changes only what it makes, and it does not commit or push: the directory is a repository of its own, and publishing it is
   not something a build decides.
 
@@ -181,7 +187,8 @@ for people who download (`packaging/bin/README.md`), `VERSION` (the version, the
    `tests/test_cpu.c` (threads, mutexes, conditions, the cores), and the lock, the files and the clocks through `tests/test_engine.c` and `tests/test_server.c`.
 3. **TLS.** `tests/test_tls.c` runs a server and a client of our own over real sockets (in TLS 1.3 and in 1.2, also with a certificate from the client), and
    `make bench-threads` measures the handshake.
-4. **The version and the build information.** `tests/test_version.c`.
+4. **The version, the build information and the legal notice.** `tests/test_version.c` (also that the notice can be put in a JSON text as it is) and
+   `tests/test_api.c` (`/v1/health` has it); `make license-check` for the notices of the source files.
 5. **The built-in files.** `tests/test_console.c` for the page (`docs/studio.md`, section 9). For the demo, `test_demo_database` in `tests/test_engine.c` opens the files of
    `examples/demo/` and runs `examples/demo-data.sql` on them, and `test_demo_built_in` checks that `CREATE DATABASE ... FROM DEMO` makes the database that the files make by hand (the same tables, lists,
    views, contexts, indexes, keys and rows), also under another name and without rows, that a database that is there is not touched and that a client may not make one;
