@@ -149,6 +149,11 @@ The Linux program is linked dynamically with the system's C library, which is no
   command `version` of the shell, and Sunset Studio (the field `license` of `GET /v1/health`).
 - It changes only what it makes, and it does not commit or push: the directory is a repository of its own, and publishing it is
   not something a build decides.
+- **A zip per system for a release.** `make release-zips` (`tools/release-zips.sh`) makes `sunset-VERSION-linux-x86_64.zip` and
+  `sunset-VERSION-windows-x86_64.zip` from that directory, each with its program at the top, its own README (`packaging/bin/README-zip.md`, made for the system: the commands are `./sunset` or
+  `sunset.exe`, and the documents are said to be in the repository of programs), `VERSION` and the licences that the program needs (Windows has the one of the MinGW-w64 runtime too), and
+  the checksums of the two in `SHA256SUMS`; the zip of Linux keeps the permission to run. The files go to `build/release-zips`, not
+  into the repository of programs, and nothing is uploaded: a release is made on GitHub by whoever owns the repository.
 
 ## 8. Decisions
 
@@ -157,6 +162,8 @@ The Linux program is linked dynamically with the system's C library, which is no
 | What the build needs | `gcc` and `make` | a build that needs nothing else is the one that gets built |
 | Libraries | none installed; Mbed TLS is in the tree, and `-lm` and the system's own | one file to copy, and the same on both systems |
 | Linking | static on Windows | the program must run on a computer with nothing else on it |
+| Linking on Linux | dynamic against the system's glibc, and the oldest one that the code allows (2.34: Debian 12, Ubuntu 22.04, RHEL 9) | a static build against musl builds, passes every test and is as fast with one thread, but the allocator of musl serialises the threads: with 16 read threads `COUNT(*) WHERE val LIKE '%9'` takes 398 ms instead of 8.4 ms, and the whole of `make bench-scan` took 131 s instead of 68 s, so the parallel readers of `docs/parallel-readers.md` would be given up |
+| Newer glibc symbols | a file with `_GNU_SOURCE` does not call `sscanf` or `strtoull` | glibc 2.38 turns them into `__isoc23_...`, which older systems lack; one `sscanf` made the program need 2.38 instead of 2.34 (`VERSION` in the repository of programs says what the build needs) |
 | The default build | debug with the address and undefined-behaviour sanitizers | a mistake stops at the line where it happens; `release` is for what is used and measured |
 | Warnings | all that are useful, and `-Wconversion` | the types of Sunset are exact, and so should the arithmetic be |
 | Platform code | behind one header, one file for each system, no `#ifdef` outside them | a reader sees the difference between the systems in one place |

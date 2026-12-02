@@ -1,3 +1,3 @@
 sunset 0.1.0
-build 669a39c, last change 2026-12-02 23:06:51 +0100
-The Linux program needs glibc 2.38 or newer
+build 3aec405, last change 2026-12-02 23:49:17 +0100
+The Linux program needs glibc 2.34 or newer
