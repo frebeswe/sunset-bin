@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunset hjälp</title>
+<style>
+/* Den långa hjälpen på svenska (docs/help.html är originalet): vad skalet, Sunset Studio och SQL i sunset
+   gör, med exempel. Den korta formen är kommandot 'help'. Sidan är fristående: inga skript och inga
+   externa typsnitt eller filer. */
+/* sunset-theme:begin */
+/* The colours and type of Sunset ("Afterglow"): a black bar with the orange sun, the orange of the
+   terminal (colour 202) as the only accent, and warm greys. This is the only place that has them.
+   tools/theme.sh puts this text into web/console.html and docs/*.html; do not edit it there. */
+:root {
+  --bg: #f5f2ef; --panel: #ffffff; --text: #1a1411; --muted: #665a50; --faint: #7a6d62; --line: #ddd3ca;
+  --accent: #d9480f; --accent-text: #ffffff; --ok: #2b7a3d; --bad: #b42318; --bad-bg: #fdecea;
+  --lock: #fff0c9; --lock-other: #fddcd7; --code: #efe9e3; --hover: #f1ebe5;
+  --head-bg: #000000; --head-text: #f2e6d9; --head-line: #4a2a14; --head-bad: #ff8a80; --head-ok: #5be37d; --head-warn: #ffc857; --logo: #ff5f00;
+  --term-bg: #000000; --term: #ff5f00; --term-dim: #c24c00; --term-line: #3a1700; --term-soft: #e3a173; --term-scroll: #3d1f0c;
+  --c-tls: #0f766e; --c-client: #7c3aed; --c-token: #b45309; --c-ctx: #1d4ed8;
+  --font-head: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b0908; --panel: #151110; --text: #f2e6d9; --muted: #a68f7c; --faint: #8a7767; --line: #2e1f15;
+    --accent: #ff5f00; --accent-text: #0b0908; --ok: #6fcf86; --bad: #ff8a80; --bad-bg: #3a1a17;
+    --lock: #3d2a0c; --lock-other: #4a1d19; --code: #1c1613; --hover: #1f1814;
+    --c-tls: #4fd1c5; --c-client: #b69cff; --c-token: #ffb454; --c-ctx: #6cb6ff; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b0908; --panel: #151110; --text: #f2e6d9; --muted: #a68f7c; --faint: #8a7767; --line: #2e1f15;
+  --accent: #ff5f00; --accent-text: #0b0908; --ok: #6fcf86; --bad: #ff8a80; --bad-bg: #3a1a17;
+  --lock: #3d2a0c; --lock-other: #4a1d19; --code: #1c1613; --hover: #1f1814;
+  --c-tls: #4fd1c5; --c-client: #b69cff; --c-token: #ffb454; --c-ctx: #6cb6ff; color-scheme: dark;
+}
+.docver { margin: 6px 0 0; font: 12px/1.4 var(--font-mono); color: var(--faint); }
+/* sunset-theme:end */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 15px/1.6 var(--font-body); }
+.site { background: var(--head-bg); color: var(--head-text); border-bottom: 1px solid var(--head-line);
+  padding-block: 11px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.site div { max-width: 980px; margin: 0 auto; display: flex; align-items: center; gap: 9px; font: 600 16px var(--font-head); }
+.site .sun { width: 22px; height: 22px; color: var(--logo); flex: none; }
+.site span { opacity: .65; font-weight: 400; font-size: 13px; margin-left: 4px; }
+.site nav { margin-left: auto; display: flex; gap: 14px; font: 400 13px var(--font-body); }
+.site a { color: inherit; opacity: .8; text-decoration: none; }
+.site a:hover { opacity: 1; text-decoration: underline; }
+.page { max-width: 980px; margin: 0 auto; padding: 32px max(16px, env(safe-area-inset-left, 0px)) 72px; }
+h1 { font: 600 30px/1.15 var(--font-head); letter-spacing: -0.01em; margin: 0 0 8px; text-wrap: balance; }
+h2 { font: 600 22px/1.25 var(--font-head); margin: 0 0 6px; text-wrap: balance; scroll-margin-top: 16px; }
+h3 { font: 600 12px/1.3 var(--font-head); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 26px 0 8px; }
+p { margin: 0 0 10px; max-width: 74ch; }
+ul { margin: 0 0 10px; padding-left: 20px; max-width: 76ch; }
+li + li { margin-top: 4px; }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font: 500 0.88em var(--font-mono); background: var(--code); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.lede { max-width: 66ch; color: var(--muted); font-size: 16px; }
+.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 0; padding: 0; list-style: none; }
+.toc li { margin: 0; }
+.toc a { display: block; padding: 3px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel);
+  color: var(--text); text-decoration: none; font: 500 13px var(--font-head); }
+.toc a:hover { border-color: var(--accent); color: var(--accent); }
+section { margin-top: 52px; }
+.sum { color: var(--muted); max-width: 70ch; margin-bottom: 14px; }
+.tablewrap { overflow-x: auto; margin: 10px 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 460px; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+tr:last-child th, tr:last-child td { border-bottom: 0; }
+thead th { font: 600 11.5px var(--font-head); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); background: var(--code); }
+td:first-child { white-space: nowrap; }
+td code { background: none; padding: 0; }
+td:first-child code { color: var(--accent); font-weight: 600; }
+pre { margin: 10px 0 14px; padding: 11px 14px; border-radius: 8px; overflow-x: auto; font: 13px/1.55 var(--font-mono); }
+pre.syn { background: var(--panel); border: 1px solid var(--line); }
+pre.term { background: var(--term-bg); color: var(--term); border: 1px solid var(--term-line); }
+pre.term .p { color: var(--term-dim); }
+pre.term b { font-weight: 700; }
+pre.term i { font-style: normal; color: var(--term-dim); }
+.note { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 12px 0; max-width: 78ch; font-size: 14px; }
+.note b { font: 600 11px var(--font-head); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-right: 8px; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 28px; }
+.cols > div { min-width: 0; }
+footer { margin-top: 56px; color: var(--muted); font-size: 13px; max-width: 74ch; }
+@media (max-width: 520px) { h1 { font-size: 25px; } }
+</style>
+<!-- sunset-icon:begin -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg class='sun' xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 32 32' width='32' height='32' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' color='%23ff5f00' aria-hidden='true'%3E%3Ccircle cx='16' cy='16' r='5.6'/%3E%3Cline x1='25.40' y1='16.00' x2='29.00' y2='16.00'/%3E%3Cline x1='22.65' y1='22.65' x2='25.19' y2='25.19'/%3E%3Cline x1='16.00' y1='25.40' x2='16.00' y2='29.00'/%3E%3Cline x1='9.35' y1='22.65' x2='6.81' y2='25.19'/%3E%3Cline x1='6.60' y1='16.00' x2='3.00' y2='16.00'/%3E%3Cline x1='9.35' y1='9.35' x2='6.81' y2='6.81'/%3E%3Cline x1='16.00' y1='6.60' x2='16.00' y2='3.00'/%3E%3Cline x1='22.65' y1='9.35' x2='25.19' y2='6.81'/%3E%3C/svg%3E">
+<!-- sunset-icon:end -->
+</head>
+<body>
+<div class="site"><div><!-- sunset-sun:begin -->
+<svg class="sun" viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" color="#ff5f00" aria-hidden="true"><circle cx="16" cy="16" r="5.6"/><line x1="25.40" y1="16.00" x2="29.00" y2="16.00"/><line x1="22.65" y1="22.65" x2="25.19" y2="25.19"/><line x1="16.00" y1="25.40" x2="16.00" y2="29.00"/><line x1="9.35" y1="22.65" x2="6.81" y2="25.19"/><line x1="6.60" y1="16.00" x2="3.00" y2="16.00"/><line x1="9.35" y1="9.35" x2="6.81" y2="6.81"/><line x1="16.00" y1="6.60" x2="16.00" y2="3.00"/><line x1="22.65" y1="9.35" x2="25.19" y2="6.81"/></svg>
+<!-- sunset-sun:end -->sunset<span>hjälp</span><nav><a href="help.html">English</a><a href="security-map.sv.html">Säkerhetskarta</a><a href="https://github.com/frebeswe/sunset/blob/main/README.md">README</a></nav></div></div>
+<div class="page">
+  <header>
+    <h1>Sunset hjälp</h1>
+    <p class="lede">Vad du kan skriva i skalet, i Sunset Studio och i ett skript, med ett exempel på varje sak. I skalet skriver <code>help</code> ut en kortare form av samma sak. Kommandon, SQL och meddelanden är på engelska, precis som i programmet.</p>
+  </header>
+  <ul class="toc" aria-label="Innehåll">
+    <li><a href="#start">Att starta</a></li>
+    <li><a href="#shell">Skalet</a></li>
+    <li><a href="#console">Sunset Studio</a></li>
+    <li><a href="#formats">Utdataformat</a></li>
+    <li><a href="#types">Typer och namn</a></li>
+    <li><a href="#ddl">Databaser, tabeller, index</a></li>
+    <li><a href="#dml">Rader</a></li>
+    <li><a href="#expr">Uttryck</a></li>
+    <li><a href="#functions">Funktioner</a></li>
+    <li><a href="#values">Värden och DEFAULT</a></li>
+    <li><a href="#lists">Uppslagslistor</a></li>
+    <li><a href="#fks">Främmande nycklar</a></li>
+    <li><a href="#locks">Lås</a></li>
+    <li><a href="#transactions">Transaktioner</a></li>
+    <li><a href="#contexts">Kontexter</a></li>
+    <li><a href="#server">Server och klienter</a></li>
+    <li><a href="#recipes">Recept</a></li>
+  </ul>
+
+  <section id="start">
+    <h2>Att starta</h2>
+    <p class="sum">Ett program, <code>sunset</code>. Utan flaggor öppnar det datakatalogen (<code>~/.sunset</code>, eller <code>$SUNSET_DATA</code>) och startar ett skal.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Flagga</th><th>Betydelse</th></tr></thead>
+      <tbody>
+        <tr><td><code>sunset DATABASE</code></td><td>Starta skalet och kör först <code>USE DATABASE;</code>.</td></tr>
+        <tr><td><code>-d DIR</code></td><td>Datakatalogen. Bara en sunset-process i taget kan använda en katalog.</td></tr>
+        <tr><td><code>-c SQL</code></td><td>Kör de här satserna och avsluta. De stannar vid första felet.</td></tr>
+        <tr><td><code>-f FILE</code></td><td>Kör satserna i en fil och avsluta.</td></tr>
+        <tr><td><code>-F FORMAT</code></td><td>Visa resultat som <code>table</code>, <code>csv</code>, <code>json</code>, <code>jsonl</code>, <code>yaml</code> eller <code>xml</code>.</td></tr>
+        <tr><td><code>--connect HOST:PORT</code></td><td>Använd en sunset-server i stället för datakatalogen. Token kommer från <code>$SUNSET_TOKEN</code>, <code>--token-file</code> eller <code>--token</code>.</td></tr>
+        <tr><td><code>--context PATH</code></td><td>Börja i den här kontexten (<code>SET CONTEXT PATH</code> direkt efter <code>USE</code>).</td></tr>
+        <tr><td><code>--version</code>, <code>--help</code></td><td>Versionen och bygginformationen, eller flaggorna.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="note"><b>Windows och WSL</b>Windows datakatalog (<code>%USERPROFILE%\.sunset</code>) och WSL:s (<code>~/.sunset</code>) är två olika ställen, så ett Windows-skal ser inte en databas som gjorts i WSL. Låt en server i WSL servera den (<code>sunset serve</code>, och <code>sunset token</code> för token) och koppla upp från Windows: <code>$env:SUNSET_TOKEN = "..."</code> och <code>sunset --connect 127.0.0.1:8080 shop</code>. Peka inte <code>-d</code> på <code>\\wsl$\...</code>: låset håller inte mellan Windows och Linux.</div>
+    <p>Satserna kan komma på tre sätt: skrivna i skalet, med <code>-c</code> eller <code>-f</code>, eller via en pipe. Slutstatus är <code>0</code> när allt gick bra, <code>1</code> när en sats misslyckades och <code>2</code> för fel flaggor. En sista sats utan <code>;</code> godtas utanför skalet.</p>
+<pre class="term"><span class="p">$</span> <b>sunset -c "CREATE DATABASE shop;"</b>
+CREATE DATABASE
+<span class="p">$</span> <b>echo "SELECT 1 + 2;" | sunset</b>
+<span class="p">$</span> <b>sunset -F csv -f report.sql &gt; report.csv</b></pre>
+  </section>
+
+  <section id="shell">
+    <h2>Skalet</h2>
+    <p class="sum">Prompten är <code>sunset&gt;</code>, och <code>sunset(shop)&gt;</code> när en databas används. En sats som är komplett på en rad körs när du trycker Enter, utan <code>;</code>. En som inte är komplett (en <code>(</code> som inte är stängd, ett namn som saknas) fortsätter på nästa rad och slutar med <code>;</code>, och det gör också en rad som slutar med ett omvänt snedstreck. I ett skript eller en pipe slutar varje sats med <code>;</code>. Ett fel avslutar inte skalet.</p>
+    <h3>Skalets kommandon</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Kommando</th><th>Vad det gör</th></tr></thead>
+      <tbody>
+        <tr><td><code>help</code></td><td>Visar den korta hjälpen (även <code>.help</code>): ensamt listar det ämnena, <code>help lists</code> visar ett, <code>help join</code> letar efter ett ord i satserna och <code>help all</code> visar allt. Tab fyller i ämnena.</td></tr>
+        <tr><td><code>version</code></td><td>Visar versionen och bygginformationen (även <code>build</code>).</td></tr>
+        <tr><td><code>quit</code></td><td>Stänger ner och avslutar (även <code>exit</code>, <code>.quit</code>, <code>SHUTDOWN;</code> och Ctrl-D). Vid nedstängning packas stora tabeller, filerna synkas till disk och indexen sparas.</td></tr>
+        <tr><td><code>clear</code></td><td>Rensar skärmen och bläddringshistoriken (även Ctrl-L, som behåller det du har skrivit).</td></tr>
+        <tr><td><code>color</code></td><td>Byter textfärg: <code>color green</code>, <code>color 202</code>, <code>color #ff8800</code>, <code>color off</code>, <code>color default</code>. <code>color list</code> visar alla val, <code>color</code> ensamt den nuvarande. Valet sparas.</td></tr>
+        <tr><td><code>format</code></td><td>Visar eller byter hur resultat visas: <code>format csv</code>. <code>format default</code> är tabellen. Valet sparas.</td></tr>
+        <tr><td><code>set</code></td><td>Listar de sparade inställningarna, eller ändrar en: <code>set color green</code>, <code>set csv-delimiter semicolon</code>.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Kommandona fungerar med eller utan inledande <code>.</code> eller avslutande <code>;</code>. Standardfärgen är den orange som den här sidan har (färg 202). <code>SUNSET_COLOR</code> går före den sparade färgen, och <code>NO_COLOR</code> startar skalet utan färg.</p>
+<pre class="term"><span class="p">sunset&gt;</span> <b>format csv</b>
+ Output format set to csv (saved).
+<span class="p">sunset&gt;</span> <b>USE shop</b>
+<span class="p">sunset(shop)&gt;</span> <b>SELECT * FROM product;</b>
+id,name,price
+1,Green apple,2.5</pre>
+
+    <h3>Inställningar</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Inställning</th><th>Betydelse</th><th>Standard</th></tr></thead>
+      <tbody>
+        <tr><td><code>color</code></td><td>Skalets textfärg: ett namn, <code>0</code>-<code>255</code>, <code>#rrggbb</code> eller <code>off</code>.</td><td>orange</td></tr>
+        <tr><td><code>format</code></td><td>Hur resultat visas.</td><td>table</td></tr>
+        <tr><td><code>csv-delimiter</code></td><td>Fältavskiljaren i <code>csv</code>: <code>comma</code>, <code>semicolon</code>, <code>tab</code> eller <code>pipe</code>.</td><td>comma</td></tr>
+        <tr><td><code>csv-decimal</code></td><td>Decimaltecknet för <code>REAL</code> i <code>csv</code>: <code>point</code> eller <code>comma</code>.</td><td>point</td></tr>
+      </tbody>
+    </table></div>
+    <p>De ligger i filen <code>settings</code> i datakatalogen, som kan redigeras för hand medan inget skal körs. Bara det interaktiva skalet läser dem, så ett format som du valde där ändrar aldrig utdata från ett skript.</p>
+
+    <h3>Radredigering</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Tangent</th><th>Verkan</th></tr></thead>
+      <tbody>
+        <tr><td>Upp, Ned</td><td>Bläddra i historiken. Den sparas mellan sessioner i filen <code>history</code> (de senaste 1000 satserna, läsbar bara av dig).</td></tr>
+        <tr><td>Vänster, Höger, Home, End</td><td>Flytta markören (även Ctrl-B, Ctrl-F, Ctrl-A, Ctrl-E).</td></tr>
+        <tr><td>Backspace, Delete</td><td>Ta bort tecknet före eller under markören.</td></tr>
+        <tr><td>Tab</td><td>Fyll i ordet före markören (i slutet av ett ord), utifrån vad som får komma på den platsen: efter <code>rename</code> bara <code>context</code>, efter <code>from</code> tabellerna, efter <code>use</code> databaserna, i <code>where</code> kolumnerna i de tabeller som nämnts, i <code>primary key (</code> de kolumner som gjorts hittills, efter <code>color</code>, <code>format</code> och <code>set csv-delimiter</code> deras värden. Ett <code>-</code> efter en bokstav hör till ordet (<code>acme-corp</code>, <code>bright-red</code>). Ett reserverat ord skrivs i den skiftlägesform du skrev (<code>ren</code> ger <code>rename</code>). Passar flera fylls det de har gemensamt i, och finns inget mer händer ingenting.</td></tr>
+        <tr><td>Ctrl-U, Ctrl-K, Ctrl-W</td><td>Ta bort till radens början, till radens slut, föregående ord.</td></tr>
+        <tr><td>Ctrl-C</td><td>Avbryt pågående inmatning, också en halvskriven sats. När en sats väntar på en server ger det upp väntan.</td></tr>
+        <tr><td>Ctrl-D</td><td>På en tom rad: stäng ner och avsluta.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="console">
+    <h2>Sunset Studio</h2>
+    <p class="sum">Webbsidan för sunset: en sida som en server (<code>sunset serve</code>) ger på sin adress, till exempel <code>http://127.0.0.1:8080/</code>. Klistra in en token, välj en databas, klicka på en tabell eller skriv en sats, och kör den med <strong>Ctrl+Enter</strong>.</p>
+    <h3>Kommandon i satsrutan</h3>
+    <p>Rutan tar varje SQL-sats på den här sidan, och de av skalets kommandon som är meningsfulla på en sida. Kommandona är sidans egna och skickas inte till servern.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Kommando</th><th>Vad det gör</th></tr></thead>
+      <tbody>
+        <tr><td><code>help</code></td><td>Öppnar hjälppanelen: konsolens kommandon och den SQL som servern förstår (samma sak gör knappen Help i fältet). <code>help lists</code> går till ett ämne; andra ord läggs i panelens sökruta.</td></tr>
+        <tr><td><code>version</code></td><td>Visar serverns version (även <code>build</code>).</td></tr>
+        <tr><td><code>quit</code></td><td>Kopplar från (även <code>exit</code>).</td></tr>
+        <tr><td><code>clear</code></td><td>Rensar resultatet.</td></tr>
+        <tr><td><code>format</code></td><td>Visar eller byter utdataformat: <code>format csv</code>, <code>format default</code> (även <code>set format csv</code>).</td></tr>
+        <tr><td><code>theme</code></td><td>Visar eller byter sidans färger: <code>theme dark</code>, <code>light</code> eller <code>auto</code> (även <code>color</code> och <code>set theme dark</code>).</td></tr>
+        <tr><td><code>set</code></td><td>Listar konsolens inställningar (<code>format</code> och <code>theme</code>). <code>SET CONTEXT</code> är fortfarande en sats.</td></tr>
+        <tr><td><code>USE</code>, <code>UNUSE</code></td><td>Väljer sidans databas, som listan gör.</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Sidan</h3>
+    <ul>
+      <li><strong>Database, Context.</strong> Listorna väljer var satserna körs. En token för en databas, eller för vissa kontexter, visar bara det den får använda. Fältet visar kontexten och om du får skriva där.</li>
+      <li><strong>Tabeller.</strong> Klicka på en tabell för att skriva dess <code>SELECT</code> i SQL-editorn (<code>SELECT * FROM orders o</code>), och Run för att se raderna. Kryssa i <em>Join on click</em> ovanför knapparna, så sammanfogar ett klick på en annan tabell, lista eller vy den sedan med <code>LEFT JOIN</code> på nycklarna mellan dem, med ett alias (utan nyckel lämnas <code>ON</code> åt dig att skriva); det som <code>SELECT</code> läser får en orange ram. Utan krysset börjar varje klick en ny <code>SELECT</code>. <em>Clear</em>, bredvid <em>Run</em>, tömmer editorn, och nästa klick börjar en ny <code>SELECT</code>. Kugghjulet öppnar designern, där kolumner och index ändras. <em>+ New table</em> gör en tabell; kryssa i <em>Shared table</em> för en delad tabell (basdata som kontexterna under kan läsa: skriv raderna i <code>ALL</code> för att dela dem med alla). En delad tabell har en prickad linje under namnet på knappen. Båda är för administratören.</li>
+      <li><strong>Fel.</strong> Ett syntaxfel säger sin rad och kolumn, och ordet där satsen går fel markeras i SQL-editorn.</li>
+      <li><strong>Kolumner medan du skriver.</strong> Efter <code>o.</code> i SQL-editorn (och i en vys <code>SELECT</code>: <em>+ New view</em> och <em>Definition</em>), där <code>o</code> är aliaset (eller namnet) på en tabell, lista eller vy i satsen, öppnas en lista med dess kolumner under markören, också i listan före <code>FROM</code>. Bokstäverna efter punkten smalnar av den, piltangenterna flyttar i den, <em>Enter</em> eller <em>Tab</em> (eller ett klick) skriver kolumnen och <em>Esc</em> stänger den; <em>Ctrl+Mellanslag</em> öppnar den igen.</li>
+      <li><strong>Mallar.</strong> En tabell som du klickar på blir vald: den får den orange ringen, och knapparna <em>select</em>, <em>insert</em>, <em>update</em> och <em>delete</em> skriver en sats för den i satsrutan, med tabellens kolumner och nyckel. Nyckelns värde lämnas tomt för dig att fylla i, och markören står där. Nyckeln är primärnyckeln, annars ett unikt index, annars alla kolumner.</li>
+      <li><strong>Edit mode.</strong> I tabellformatet kan du klicka på en cell för att låsa och ändra den, lägga till en rad eller ta bort en. Cellen förblir låst för andra tills du sparar eller avbryter. <em>Edit row</em> låser hela raden och öppnar alla dess celler: ändra flera, och <em>Save row</em> skriver dem tillsammans och släpper raden. En kolumn som använder en lista, eller som refererar till en annan tabell, är en rullista med de värden den kan ha.</li>
+      <li><strong>Show locks.</strong> En panel med varje låst cell i databasen: vem som håller den och hur länge. En cell som någon annan har låst är röd, en som du håller är gul. <em>Unlock all</em> släpper dina.</li>
+      <li><strong>Output format.</strong> Sidans egen tabell, eller den text som servern gör i ett annat format.</li>
+      <li><strong>Trace.</strong> Ett svart fönster med varje sats som sidan skickar, som en terminal visar dem. <em>Show reads</em> lägger till de <code>SELECT</code> som sidan gör själv, <em>Show timing</em> lägger till tid och varaktighet för varje sats, och <em>Copy</em> lägger det du har markerat i fönstret på klippbordet. Token finns aldrig i det.</li>
+      <li><strong>Prompt.</strong> Skalet i sidan, i samma session som sidan: prompten visar databas, kontext och en öppen transaktion (<code>sunset(shop*@acme)&gt;</code>), Enter kör en hel sats, Tab kompletterar, pil upp och ned bläddrar bland det du skrivit, och <code>help</code>, <code>format</code>, <code>clear</code> och <code>quit</code> fungerar som i skalet. <code>USE</code> i prompten väljer sidans databas, och det du ändrar i sidan (databas, kontext, Begin, Commit, Rollback) skrivs i prompten som det kommando som gör det.</li>
+      <li><strong>Help, Trace och Prompt är paletter.</strong> De öppnas som svarta fönster till höger, hjälpen överst och under den antingen Trace eller prompten, och sidan lämnar plats åt dem. Efter inloggningen är Help och Prompt öppna, och ett fönster som är ensamt tar hela höjden. I hjälpen finns en sökruta: från tre tecken markeras träffarna medan du skriver, och Prev och Next går mellan dem.</li>
+      <li><strong>Connected.</strong> Fältet säger <em>connected</em> i grönt när sidan har en session och <em>not connected</em> i rött när den inte har det. Längst ner på sidan står serverns version och bygge.</li>
+      <li><strong>Theme.</strong> Följ systemet, mörkt eller ljust. Valet är det enda som sidan sparar i webbläsaren.</li>
+    </ul>
+  </section>
+
+  <section id="formats">
+    <h2>Utdataformat</h2>
+    <p class="sum">Tabellen är för människor. De andra är för program.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Format</th><th>En fråga ger</th><th>Ett statusmeddelande (<code>INSERT 2</code>) ger</th></tr></thead>
+      <tbody>
+        <tr><td><code>table</code></td><td>Tabellen, med <code>(n rows)</code>.</td><td>Texten.</td></tr>
+        <tr><td><code>csv</code></td><td>En rubrikrad och en rad per post.</td><td>Texten, som ett fält.</td></tr>
+        <tr><td><code>json</code></td><td>En array av objekt.</td><td><code>{"status": "INSERT", "rows": 2}</code></td></tr>
+        <tr><td><code>jsonl</code></td><td>Ett kompakt objekt per rad.</td><td><code>{"status":"INSERT","rows":2}</code></td></tr>
+        <tr><td><code>yaml</code></td><td>En lista med mappningar.</td><td><code>status</code> och <code>rows</code></td></tr>
+        <tr><td><code>xml</code></td><td><code>&lt;result&gt;&lt;row&gt;...&lt;/row&gt;&lt;/result&gt;</code></td><td><code>&lt;status&gt;</code> och <code>&lt;rows&gt;</code></td></tr>
+      </tbody>
+    </table></div>
+    <p>Formatet kommer från, i den här ordningen: <code>FORMAT</code> sist i satsen, <code>-F</code>, variabeln <code>SUNSET_FORMAT</code>, inställningen <code>format</code> i det interaktiva skalet, och <code>table</code>.</p>
+<pre class="syn">SELECT * FROM customer FORMAT JSON;   -- bara det här svaret (också SHOW, DESCRIBE, EXPLAIN)
+SELECT * FROM product FORMAT CSV (;,);   -- semikolon mellan fälten och decimalkomma
+SELECT * FROM product FORMAT CSV (;);    -- semikolon, decimaltecknet som vanligt</pre>
+    <p>Inom parentesen efter <code>FORMAT CSV</code> är första tecknet avgränsaren (<code>,</code> <code>;</code> <code>|</code> eller ordet <code>TAB</code>) och det andra, som kan utelämnas, decimaltecknet för <code>REAL</code> (<code>.</code> eller <code>,</code>). Tecknen skrivs som de är: ett <code>;</code> inom parentesen avslutar inte satsen. <code>()</code>, ett tecken som inte får stå där och samma tecken två gånger (<code>(,,)</code>) ger fel. I skalet gör <code>format csv (;,)</code> samma sak för alla svar, och <code>set csv-decimal comma</code> eller <code>--csv-decimal comma</code> väljer decimalkomma.</p>
+    <p>I Sunset Studio följer listan <em>Output format</em> en <code>FORMAT</code> i satsen, och behåller den. Med formatet csv visas två listor för avgränsare och decimaltecken.</p>
+  </section>
+
+  <section id="types">
+    <h2>Typer och namn</h2>
+    <p class="sum">Fem typer, och namn som inte skiljer på versaler och gemener.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Typ</th><th>Innehåller</th></tr></thead>
+      <tbody>
+        <tr><td><code>INT</code></td><td>Ett 64-bitars heltal.</td></tr>
+        <tr><td><code>REAL</code></td><td>Ett 64-bitars flyttal.</td></tr>
+        <tr><td><code>TEXT</code></td><td>UTF-8-text av valfri längd.</td></tr>
+        <tr><td><code>DATE</code></td><td>Ett ögonblick, med datum och klockslag, skrivet som ISO 8601 i UTC: <code>2026-01-01T23:20:01Z</code>. En klient visar hela värdet eller klipper det till datumet.</td></tr>
+        <tr><td><code>CHAR(n)</code></td><td>UTF-8-text på högst <code>n</code> tecken, <code>n</code> från 1 till 255. En gräns, inte en bredd: inget fylls ut. Bra för kolumnerna i en nyckel.</td></tr>
+      </tbody>
+    </table></div>
+    <ul>
+      <li>Det finns ingen boolesk typ: <code>TRUE</code> och <code>FALSE</code> är <code>1</code> och <code>0</code>. <code>NULL</code> är tillåtet i varje kolumn som inte är <code>NOT NULL</code>.</li>
+      <li>Typnamn från andra databaser (<code>VARCHAR</code>, <code>INTEGER</code>, <code>TIMESTAMP</code> ...) ger ett fel som säger vilken typ du ska använda.</li>
+      <li>Ett <code>INT</code> görs om till <code>REAL</code> i en <code>REAL</code>-kolumn, och texten för ett datum till en <code>DATE</code> i en <code>DATE</code>-kolumn. Alla andra felaktiga typer är fel.</li>
+      <li><strong>Datum.</strong> <code>'2026-01-01T23:20:01Z'</code> är själva ögonblicket, och sekunderna är valfria. Upp till sex decimaler av en sekund sparas (<code>'...01.5Z'</code>). En förskjutning räknas om till UTC, så <code>'2026-01-02T00:20:01+01:00'</code> är samma ögonblick. Ett datum ensamt, <code>'2026-01-01'</code>, är midnatt UTC. En tid utan zon nekas, eftersom den inte säger vilket ögonblick som menas. Datum jämförs och sorteras efter ögonblick. Det finns ingen aritmetik på datum, och inget <code>LIKE</code>.</li>
+      <li><strong>Det som utelämnas är hela perioden.</strong> <code>'2026'</code>, <code>'2026-07'</code>, <code>'2026-07-15'</code> och <code>'2026-07-15T10:30Z'</code> (utan sekunder) är ett år, en månad, en dag och en minut. När ett värde <em>sparas</em> är det det första ögonblicket: <code>'2026-07-15'</code> blir <code>2026-07-15T00:00:00Z</code> (som skrivs som dagen, <code>2026-07-15</code>). När det <em>söks</em> i ett <code>WHERE</code> är det hela perioden: <code>WHERE at = '2026-07-15'</code> hittar alla rader den dagen, <code>at &gt; '2026-07-15'</code> raderna efter dagen och <code>at &lt;= '2026-07-15'</code> till och med dagen. Med sekunder (<code>'2026-07-15T10:30:00Z'</code>) är det ett exakt ögonblick. Bara en text som skrivs i satsen är en period: två kolumner jämförs exakt. Ett index används för en period (som ett intervall, så det går snabbt), och <code>EXPLAIN</code> visar gränserna.</li>
+      <li>Namn på databaser, tabeller, index och kolumner använder <code>a-z</code>, <code>0-9</code> och <code>_</code>, börjar inte med en siffra, är högst 64 tecken och lagras med gemener.</li>
+      <li>Strängar står inom enkla citattecken (<code>'it''s'</code>). <code>--</code> inleder en kommentar som går till radens slut.</li>
+    </ul>
+  </section>
+
+  <section id="ddl">
+    <h2>Databaser, tabeller, index</h2>
+    <p class="sum">DDL. I en server får bara administratören ändra strukturen.</p>
+<pre class="syn">CREATE DATABASE [IF NOT EXISTS] name;
+CREATE DATABASE name FROM DEMO [WITHOUT DATA];   -- demodatabasen som är inbyggd i programmet, med sina rader
+                                                 -- (sunset --demo på kommandoraden gör 'demo';
+                                                 -- help demo säger hur, och vad den innehåller)
+DROP DATABASE [IF EXISTS] name;        -- tar bort hela databasen
+ALTER DATABASE name RENAME TO new;      -- katalogen får det nya namnet; den valda databasen förblir vald
+USE name;                              -- välj databas
+UNUSE;                                 -- lämna den igen
+
+CREATE TABLE [IF NOT EXISTS] table (
+    column type [NOT NULL] [PRIMARY KEY],
+    ...,
+    [PRIMARY KEY (column [, ...])]
+);
+CREATE SHARED TABLE table (...);       -- basdata för kontexterna
+ALTER TABLE table SET SHARED;          -- en vanlig tabell blir delad (och SET NOT SHARED tillbaka)
+DROP TABLE [IF EXISTS] table;
+
+CREATE [UNIQUE] INDEX [IF NOT EXISTS] index ON table (column [, ...]);
+DROP INDEX [IF EXISTS] index;
+ALTER INDEX index RENAME TO new;           -- inte indexet för en primärnyckel (pk_tabell)</pre>
+    <h3>Att ändra en tabell</h3>
+<pre class="syn">ALTER TABLE t ADD [COLUMN] c type [NOT NULL] [FIRST | AFTER d];
+ALTER TABLE t DROP COLUMN c;
+ALTER TABLE t MOVE COLUMN c FIRST;     -- eller AFTER d: ändra kolumnernas ordning
+ALTER TABLE t RENAME COLUMN c TO d;
+ALTER TABLE t RENAME TO u;
+ALTER TABLE t ADD PRIMARY KEY (a [, ...]);
+ALTER TABLE t DROP PRIMARY KEY;
+ALTER TABLE t ALTER [COLUMN] c SET NOT NULL;      -- eller DROP NOT NULL</pre>
+    <ul>
+      <li>En <strong>primärnyckel</strong> gör sina kolumner <code>NOT NULL</code> och bygger ett unikt index som heter <code>pk_table</code>. Den kan ha upp till åtta kolumner: det är kombinationen som är unik.</li>
+      <li>Ett <strong>index</strong> täcker en till åtta kolumner, sorterat på den första, sedan den andra, och så vidare. <code>CREATE UNIQUE INDEX</code> misslyckas om det finns dubbletter, och senare ändringar kontrolleras. Ett unikt index och en primärnyckel kan inte ha <code>NULL</code> i sina kolumner.</li>
+      <li><code>ADD COLUMN</code> lägger kolumnen sist (eller <code>FIRST</code>, eller <code>AFTER</code> en annan kolumn), med <code>NULL</code> i de gamla raderna. <code>MOVE COLUMN</code> ändrar kolumnernas ordning, som är ordningen för <code>SELECT *</code> och för en <code>INSERT</code> utan kolumnlista: ett skript som litar på ordningen ändrar betydelse, ett med kolumnlista gör det inte. Nycklar, index och främmande nycklar följer sina kolumner. <code>NOT NULL</code> är bara tillåtet så länge tabellen är tom, eftersom det inte finns några standardvärden. För att lägga till en obligatorisk kolumn i en tabell med rader: lägg till den, fyll i den och kör sedan <code>ALTER COLUMN c SET NOT NULL</code>.</li>
+      <li><code>DROP COLUMN</code> nekas för primärnyckeln, den enda kolumnen och en kolumn med index (ta bort indexet först). Att lägga till, ta bort eller flytta en kolumn skriver om tabellen, så det tar tid i proportion till dess storlek. De andra ändringarna är omedelbara.</li>
+    </ul>
+    <h3>Att se sig omkring</h3>
+<pre class="syn">SHOW DATABASES;
+SHOW TABLES;        -- med antal rader, och om en tabell är delad
+SHOW INDEXES;       -- tabell, kolumner och om indexet är unikt
+SHOW FOREIGN KEYS;  -- främmande nycklar: kolumner, vad de pekar på, ON DELETE
+DESCRIBE table;     -- kolumner, typ, om NULL är tillåtet, primärnyckel</pre>
+  </section>
+
+  <section id="dml">
+    <h2>Rader</h2>
+    <p class="sum">DML. Varje sats är allt eller inget: om en rad bryter mot en regel ändras ingenting.</p>
+<pre class="syn">INSERT INTO table [(col, ...)] VALUES (expr, ...) [, (expr, ...)]...;
+INSERT INTO table [(col, ...)] SELECT ...;
+
+SELECT [DISTINCT] * | alias.* | expr [AS alias] [, ...]
+    [FROM table [alias] | (SELECT ...) alias
+        [INNER | LEFT | RIGHT | FULL JOIN table [alias] ON condition]...
+        [CROSS JOIN table [alias]]...]
+    [WHERE condition]
+    [GROUP BY expr [, ...]]
+    [HAVING condition]
+    [ORDER BY expr [ASC | DESC] [, ...]]
+    [LIMIT n [OFFSET m]];
+SELECT ... UNION [ALL] | INTERSECT | EXCEPT SELECT ... [ORDER BY ...] [LIMIT n];
+
+UPDATE table [alias] SET col = expr [, col = expr]... [WHERE condition];
+DELETE FROM table [alias] [WHERE condition];
+
+EXPLAIN SELECT ...;   -- planen, inte raderna
+SHUTDOWN;             -- stäng databasen (en server kräver --allow-shutdown)</pre>
+    <ul>
+      <li><code>INSERT</code> anger vilka kolumner den fyller i, de andra får <code>NULL</code>. <code>INSERT ... SELECT</code> kör hela <code>SELECT</code> först, så en tabell kan kopieras in i sig själv. Resultatet är <code>INSERT n</code>.</li>
+      <li><code>UPDATE</code> räknar varje <code>SET</code> från radens gamla värden och kontrollerar unika index för alla rader tillsammans, så <code>UPDATE t SET id = id + 1</code> fungerar. Resultatet är <code>UPDATE n</code>.</li>
+      <li><code>DELETE</code> utan <code>WHERE</code> tar bort varje rad. Resultatet är <code>DELETE n</code>.</li>
+      <li><code>SELECT</code> utan <code>ORDER BY</code> ger raderna i den ordning de lades in. <code>NULL</code> sorteras först vid stigande och sist vid fallande ordning. <code>SELECT 1 + 2;</code> behöver ingen tabell.</li>
+      <li>Aggregat: <code>COUNT(*)</code>, <code>COUNT(x)</code>, <code>COUNT(DISTINCT x)</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code>, <code>MAX</code>. De räknar inte med <code>NULL</code> (utom <code>COUNT(*)</code>). Utan <code>GROUP BY</code> är alla rader en grupp. Med det står varje annan kolumn i listan i <code>GROUP BY</code>, <code>HAVING</code> är ett villkor på grupperna, och grupperna kommer i sina värdens ordning om det inte finns en <code>ORDER BY</code>. <code>SELECT DISTINCT</code> ger varje rad en gång, i värdenas ordning.</li>
+      <li>Joins: <code>INNER JOIN</code>, <code>LEFT JOIN</code>, <code>RIGHT JOIN</code>, <code>FULL JOIN</code> (med <code>ON</code>) och <code>CROSS JOIN</code>, högst 8 tabeller. En kolumn är <code>o.id</code>, eller <code>id</code> när bara en tabell har den. Två rader sammanfogas bara när deras kontexter passar, som en främmande nyckel hittar sin förälder: order 1 i en kontext möter aldrig kund 1 i en annan. <code>EXPLAIN</code> visar hur varje tabell sammanfogas: med ett index, en hash eller varje par.</li>
+      <li>Underfrågor: <code>(SELECT ...)</code> som ett värde (en kolumn, högst en rad; ingen rad är <code>NULL</code>), <code>x [NOT] IN (SELECT ...)</code> och <code>[NOT] EXISTS (SELECT ...)</code>, i listan, <code>WHERE</code>, <code>HAVING</code>, <code>ON</code>, <code>ORDER BY</code>, <code>SET</code> och <code>VALUES</code>. En underfråga kan använda raden i satsen runt den, och då skrivs en kolumn i den satsen med sin tabell eller sitt alias: <code>WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id)</code>. Ett namn utan tabell är alltid en kolumn i underfrågans egna tabeller, och en tabell med alias nås bara via sitt alias (i en underfråga som läser <code>orders o</code> är <code>orders.id</code> en kolumn i satsen runt den). När den yttre raden bara finns i likheter som den, läses underfrågan en gång in i en hash och varje rad slår upp sina värden där (en semi-join): direkt när inget index hittar dess rader, annars när det läser mindre; <code>EXPLAIN</code> visar vilket. En underfråga som ger ett värde och har den formen, till exempel <code>(SELECT COUNT(*) FROM order_line l WHERE l.order_id = o.id)</code>, körs på samma sätt en gång grupperad på nyckeln (en nyckel utan rader får <code>COUNT</code> 0 och <code>SUM</code> <code>NULL</code>), eller in i en hash när den saknar aggregat. Se upp med <code>NOT IN</code>: ett enda <code>NULL</code> bland värdena gör att det aldrig blir sant, som i alla SQL-databaser; <code>NOT EXISTS</code> är det säkra sättet. I en databas med kontexter ser en underfråga, för en rad, de rader som en join skulle sammanfoga med den.</li>
+      <li><code>(SELECT ...) AS t</code> efter <code>FROM</code> eller <code>JOIN</code> är en tabell gjord av en <code>SELECT</code>; den måste ha ett namn. <code>UNION</code> ger raderna i två <code>SELECT</code> en gång var, <code>UNION ALL</code> alla, <code>INTERSECT</code> de som finns i båda och <code>EXCEPT</code> de i den första som inte finns i den andra. Satserna har lika många kolumner, namnen är den förstas, <code>INTERSECT</code> görs först, och <code>ORDER BY</code> och <code>LIMIT</code> sist gäller hela svaret (en del med egna skrivs inom parentes).</li>
+      <li><code>EXPLAIN</code> säger om ett index används, till exempel <code>Index scan on products using idx_price (price &gt;= 4)</code>.</li>
+    </ul>
+<pre class="term"><span class="p">sunset(shop)&gt;</span> <b>SELECT name, price * 2 AS doubled FROM products WHERE price &gt; 3 ORDER BY price DESC;</b>
+
+ name   | doubled
+--------+---------
+ Cherry |    12.5
+ Apple  |     9.0
+(2 rows)</pre>
+  </section>
+
+  <section id="expr">
+    <h2>Uttryck</h2>
+    <p class="sum">Används i <code>WHERE</code>, <code>SET</code>, <code>ORDER BY</code> och urvalslistan.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Binder</th><th>Operatorer</th></tr></thead>
+      <tbody>
+        <tr><td>svagast</td><td><code>OR</code></td></tr>
+        <tr><td></td><td><code>AND</code></td></tr>
+        <tr><td></td><td><code>NOT</code></td></tr>
+        <tr><td></td><td><code>=</code> <code>&lt;&gt;</code> (eller <code>!=</code>) <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> <code>IS [NOT] NULL</code> <code>[NOT] LIKE</code> <code>[NOT] IN (...)</code></td></tr>
+        <tr><td></td><td><code>+</code> <code>-</code> <code>||</code></td></tr>
+        <tr><td></td><td><code>*</code> <code>/</code> <code>%</code></td></tr>
+        <tr><td>starkast</td><td>unärt <code>-</code> och <code>+</code></td></tr>
+      </tbody>
+    </table></div>
+    <ul>
+      <li><code>INT</code> med <code>INT</code> ger <code>INT</code> (<code>7 / 2</code> är <code>3</code>). Blandat med <code>REAL</code> blir det <code>REAL</code>. <code>%</code> kräver heltal. Division med noll och överflöde är fel.</li>
+      <li>Tal jämförs med tal och text med text. Text mot tal är ett fel. Jämförelser kan inte kedjas.</li>
+      <li><code>NULL</code> i en beräkning eller jämförelse ger <code>NULL</code>, så <code>x = NULL</code> är aldrig sant: använd <code>x IS NULL</code>. <code>NULL AND 0</code> är <code>0</code> och <code>NULL OR 1</code> är <code>1</code>.</li>
+      <li><code>WHERE</code> släpper bara igenom de rader där villkoret är sant. Ett <code>NULL</code> räknas som falskt.</li>
+      <li><code>LIKE</code>: <code>%</code> är valfri följd, <code>_</code> är ett tecken. Skiljer på versaler och gemener, ingen <code>ESCAPE</code>.</li>
+      <li><code>x IN (1, 5, 9)</code> är sant om <code>x</code> är lika med något av dem (som <code>=</code> jämför), <code>NOT IN</code> motsatsen. Med <code>NULL</code> i listan blir <code>NOT IN</code> aldrig sant. Högst 10 000 värden; <code>IN (SELECT ...)</code> är en underfråga. På första kolumnen i ett index slås varje värde upp.</li>
+      <li><code>?</code> är ett värde som ges vid sidan av SQL-texten. Det är för program som använder motorn, och ett fel i skalet.</li>
+    </ul>
+  </section>
+
+  <section id="functions">
+    <h2>Funktioner</h2>
+    <p class="sum">Funktioner av ett värde, skrivna med parentes, var som helst där ett värde kan stå. <code>NULL</code> in ger <code>NULL</code> ut (utom för <code>COALESCE</code>, <code>NULLIF</code>, <code>CONCAT</code> och <code>CASE</code>). Text räknas i tecken, från 1.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Funktion</th><th>Ger</th></tr></thead>
+      <tbody>
+        <tr><td><code>LENGTH(s)</code>, <code>UPPER(s)</code>, <code>LOWER(s)</code></td><td>antalet tecken; texten med versaler eller gemener (också å, é och andra bokstäver)</td></tr>
+        <tr><td><code>TRIM(s)</code>, <code>LTRIM(s)</code>, <code>RTRIM(s)</code></td><td>texten utan blanksteg i båda ändar, i början, i slutet</td></tr>
+        <tr><td><code>SUBSTR(s, start [, n])</code></td><td>delen från tecken <code>start</code> (ett negativt räknas från slutet): <code>SUBSTR(state, 1, 1)</code> är <code>'P'</code></td></tr>
+        <tr><td><code>REPLACE(s, a, b)</code>, <code>INSTR(s, part)</code></td><td>varje <code>a</code> ersatt med <code>b</code>; positionen för <code>part</code> (0 om den inte finns)</td></tr>
+        <tr><td><code>LPAD(s, n [, fill])</code>, <code>RPAD(...)</code></td><td>texten gjord <code>n</code> tecken lång: <code>LPAD('7', 3, '0')</code> är <code>'007'</code></td></tr>
+        <tr><td><code>CONCAT(a, b, ...)</code>, <code>a || b</code></td><td>texterna efter varandra (<code>CONCAT</code> hoppar över <code>NULL</code>, <code>||</code> ger <code>NULL</code>)</td></tr>
+        <tr><td><code>ROUND(x [, n])</code>, <code>TRUNC(x [, n])</code></td><td><code>x</code> avrundat (halvor bort från noll) eller avkortat till <code>n</code> decimaler: <code>ROUND(123.432344, 2)</code> är 123.43; ett negativt <code>n</code> avrundar till tiotal</td></tr>
+        <tr><td><code>FLOOR</code>, <code>CEIL</code>, <code>ABS</code>, <code>SIGN</code>, <code>POWER(x, y)</code>, <code>SQRT</code></td><td>heltalet under, över; utan tecken; -1, 0 eller 1; en potens; en kvadratrot</td></tr>
+        <tr><td><code>TRUNC(d)</code>, <code>TRUNC(d, enhet)</code></td><td>dagen för ett datum, eller början av dess <code>'year'</code>, <code>'quarter'</code>, <code>'month'</code>, <code>'week'</code> (måndag), <code>'hour'</code> eller <code>'minute'</code>: <code>TRUNC(created)</code> är 2026-11-24</td></tr>
+        <tr><td><code>YEAR</code>, <code>QUARTER</code>, <code>MONTH</code>, <code>DAY</code>, <code>WEEK</code>, <code>WEEKDAY</code>, <code>HOUR</code>, <code>MINUTE</code></td><td>en del av ett datum som <code>INT</code> (ISO-vecka; måndag är veckodag 1)</td></tr>
+        <tr><td><code>COALESCE(a, b, ...)</code>, <code>NULLIF(a, b)</code></td><td>det första som inte är <code>NULL</code>; <code>NULL</code> när <code>a = b</code>, annars <code>a</code></td></tr>
+        <tr><td><code>GREATEST(...)</code>, <code>LEAST(...)</code></td><td>det största, det minsta</td></tr>
+        <tr><td><code>CASE WHEN c THEN v ... [ELSE e] END</code>, <code>CASE x WHEN a THEN v ... END</code></td><td>värdet för det första villkor som är sant (eller det första <code>a</code> som är lika med <code>x</code>), annars <code>e</code> eller <code>NULL</code></td></tr>
+        <tr><td><code>CAST(x AS INT | REAL | TEXT | DATE)</code></td><td>värdet i den typen: <code>CAST('42' AS INT)</code> är 42</td></tr>
+      </tbody>
+    </table></div>
+    <ul>
+      <li>Ett datum som är exakt 00:00:00 skrivs som bara dagen: <code>2026-11-24</code>. Det är samma värde som <code>2026-11-24T00:00:00Z</code>.</li>
+      <li>I ett <code>WHERE</code> hittar <code>created = '2026-11-24'</code> redan hela dagen, med index; <code>TRUNC(created)</code> är för listan och <code>GROUP BY</code>.</li>
+    </ul>
+<pre class="term"><span class="p">sunset(shop)&gt;</span> <b>SELECT TRUNC(created) AS day, COUNT(*) AS orders, ROUND(SUM(total), 2) AS total FROM orders GROUP BY day;</b></pre>
+  </section>
+
+  <section id="values">
+    <h2>Värden och DEFAULT</h2>
+    <p class="sum">Sunset kan göra vissa värden själv, och en kolumn kan ha ett av dem som standardvärde.</p>
+    <h3>Datum och intervall</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Uttryck</th><th>Är</th></tr></thead>
+      <tbody>
+        <tr><td><code>at + 10</code></td><td>tio dagar senare. Talet är dagar, och kan vara ett <code>REAL</code> (<code>at + 0.5</code> är tolv timmar).</td></tr>
+        <tr><td><code>at - 10</code></td><td>tio dagar tidigare.</td></tr>
+        <tr><td><code>later - at</code></td><td>antalet dagar mellan två datum, som ett <code>REAL</code>.</td></tr>
+        <tr><td><code>at + INTERVAL '1 month 3 days'</code></td><td>ett intervall som läggs till ett datum. <code>at - INTERVAL '2 hours'</code> tar bort det.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Ett intervall är en lista med tal och enheter: <code>'10 days'</code>, <code>'2 hours 30 minutes'</code>, <code>'1 year 2 months'</code>, <code>'-3 days'</code>. Enheterna är year, month, week, day, hour, minute, second, millisecond och microsecond. Månader är kalendermånader: 31 januari plus en månad är 28 (eller 29) februari.</p>
+    <h3>Värdena som sunset gör</h3>
+    <p>Använd dem i alla uttryck (<code>UPDATE t SET changed = NOW</code>, <code>WHERE created &gt;= TODAY - 7</code>) och som <code>DEFAULT</code>. Ett ord för sig är först en kolumn, så en tabell med en kolumn som heter <code>user</code> behåller den. <code>USER()</code> med parenteser är alltid värdet.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Grupp</th><th>Värden</th></tr></thead>
+      <tbody>
+        <tr><td>tid</td><td><code>NOW</code> (ett ögonblick i en sats), <code>TODAY</code>, <code>YESTERDAY</code>, <code>TOMORROW</code>, <code>EPOCH</code>, <code>START_OF_WEEK</code>, <code>NEXT_WEEK</code>, <code>START_OF_MONTH</code>, <code>END_OF_MONTH</code>, <code>START_OF_YEAR</code> (alla <code>DATE</code>), <code>CURRENT_YEAR</code>, <code>CURRENT_QUARTER</code>, <code>CURRENT_MONTH</code>, <code>CURRENT_DAY</code>, <code>UNIX_TIME</code> (<code>INT</code>)</td></tr>
+        <tr><td>id</td><td><code>GUID</code>, <code>UUID_V7</code> (sorterar efter tid), <code>ULID</code>, <code>SHORT_ID</code>, <code>TOKEN</code>, <code>RANDOM_TEXT(n)</code>, <code>SNOWFLAKE</code> (ett <code>INT</code> som växer), <code>IDENTITY</code>, <code>SEQUENCE</code> (räknare) och <code>VERSION</code></td></tr>
+        <tr><td>tal och text</td><td><code>RANDOM</code>, <code>RANDOM_INT</code>, <code>RANDOM_INT(max)</code>, <code>RANDOM_INT(min, max)</code>, <code>ZERO</code>, <code>ONE</code>, <code>EMPTY</code>, <code>BLANK</code>, <code>COPY(column)</code></td></tr>
+        <tr><td>vem och var</td><td><code>HOSTNAME</code>, <code>DATABASE</code>, <code>CONTEXT</code>, <code>CLIENT_IP</code>, <code>CLIENT_ID</code>, <code>TOKEN_ID</code>, <code>USER</code>, <code>SESSION_ID</code>, <code>SERVER_VERSION</code></td></tr>
+      </tbody>
+    </table></div>
+    <h3>ON UPDATE</h3>
+    <p>En regel för <code>UPDATE</code>: det en kolumn får när en <code>UPDATE</code> ändrar raden och inte själv sätter kolumnen. Den är ett uttryck av värdena och av radens kolumner <em>som de var</em> före ändringen.</p>
+<pre class="syn">CREATE TABLE task (
+    id         INT PRIMARY KEY DEFAULT IDENTITY,
+    title      TEXT NOT NULL,
+    version    INT NOT NULL DEFAULT VERSION ON UPDATE VERSION,  -- 1, sedan 2, 3 ...
+    updated    DATE DEFAULT NOW ON UPDATE NOW,
+    updated_by TEXT DEFAULT USER ON UPDATE USER,
+    edits      INT DEFAULT 0 ON UPDATE edits + 1
+);
+ALTER TABLE task ALTER COLUMN updated SET ON UPDATE NOW;       -- eller DROP ON UPDATE
+UPDATE task SET title = 'new' WHERE id = 1 AND version = 3;    -- 0 rader om någon hann före</pre>
+    <ul>
+      <li><code>VERSION</code> som hela regeln är kolumnen plus ett. Så ser man att en rad har ändrats sedan man läste den. En tabell med en kolumn som heter <code>version</code> skriver <code>version + 1</code> för kolumnen.</li>
+      <li>Reglerna körs bara när <code>UPDATE</code> ger raden ett värde som den inte hade. En kolumn som satsen själv sätter lämnas som den är.</li>
+      <li><code>INSERT</code> och <code>MOVE</code> kör inte reglerna. En kolumn som en regel använder kan inte döpas om eller tas bort.</li>
+    </ul>
+    <h3>DEFAULT</h3>
+    <p>Ett standardvärde är det en kolumn får när <code>INSERT</code> utelämnar den. Det räknas fram för varje rad, och kontrolleras mot kolumnen när det görs.</p>
+<pre class="syn">CREATE TABLE task (
+    id      INT PRIMARY KEY DEFAULT IDENTITY,        -- 1, 2, 3 ...
+    uid     CHAR(36) DEFAULT UUID_V7,
+    title   TEXT NOT NULL,
+    status  TEXT DEFAULT 'PLANNED',                  -- ett fast ord
+    created DATE DEFAULT NOW,
+    due     DATE DEFAULT TODAY + INTERVAL '14 days',
+    alias   TEXT DEFAULT COPY(title)
+);
+INSERT INTO task (title) VALUES ('write the help');  -- de andra får sina standardvärden
+INSERT INTO task VALUES (DEFAULT, DEFAULT, 'x', 'DONE', DEFAULT, DEFAULT, DEFAULT);
+UPDATE task SET status = DEFAULT, changed = NOW WHERE id = 1;
+ALTER TABLE task ALTER COLUMN status SET DEFAULT 'NEW';   -- eller DROP DEFAULT</pre>
+    <ul>
+      <li>Ett standardvärde används av <code>INSERT</code>. En kolumn som nämns får det som ges, också <code>NULL</code>. <code>UPDATE</code> använder en <code>ON UPDATE</code>-regel (nedan), eller det du skriver: <code>updated = NOW</code>.</li>
+      <li><code>IDENTITY</code> är en räknare för tabellen (en kolumn), och <code>SEQUENCE</code> en i varje kontext. Båda kräver en <code>INT</code>-kolumn. Ett nummer som skrivs för hand flyttar räknaren förbi det.</li>
+      <li><code>ALTER TABLE ... ADD COLUMN c type DEFAULT value</code> ger också de rader som finns standardvärdet, så kolumnen kan vara <code>NOT NULL</code> direkt.</li>
+      <li><code>DESCRIBE</code> visar standardvärdet för varje kolumn. Sunset Studio har ett fält Default i designern och i tabellens struktur.</li>
+    </ul>
+  </section>
+
+  <section id="lists">
+    <h2>Uppslagslistor</h2>
+    <p class="sum">En namngiven lista med värden (<code>PLANNED</code>, <code>OPEN</code>, <code>CLOSED</code>) som en kolumn pekar på. Kolumnen kan då bara innehålla ett värde som listan har.</p>
+<pre class="syn">CREATE SHARED LIST status ORDER BY POSITION VALUES ('PLANNED', 'OPEN', 'CLOSED');   -- basdata
+CREATE SHARED LIST terms ALLOW BLANK VALUES ('10 DAYS', '20 DAYS', '30 DAYS');
+CREATE SHARED LIST vat TYPE INT VALUES (25, 12, 6); -- tal: TYPE INT eller TYPE REAL
+CREATE LIST share TYPE REAL VALUES (0.25, 0.12);    -- en vanlig lista: värden för en kontext var
+
+CREATE TABLE job (
+    id    INT PRIMARY KEY,
+    state CHAR(20) NOT NULL IN LIST status DEFAULT 'PLANNED',
+    pay   CHAR(10) IN LIST terms,
+    tax   INT NOT NULL IN LIST vat DEFAULT 25
+);
+INSERT INTO job (id, state) VALUES (2, 'DONE');     -- fel: 'DONE' är inte ett värde i listan
+ALTER TABLE job ALTER COLUMN pay SET LIST terms;    -- eller DROP LIST; raderna som finns kontrolleras
+
+ALTER LIST status ADD 'ON HOLD', 'URGENT' AT 1;     -- framför värdet på plats 1
+ALTER LIST status REMOVE 'ON HOLD';
+ALTER LIST status MOVE 'URGENT' TO 3;
+ALTER LIST status SET ORDER BY VALUE;               -- eller POSITION
+ALTER LIST terms SET NO BLANK;                      -- eller SET ALLOW BLANK
+ALTER LIST terms SET NOT SHARED;                    -- eller SET SHARED
+ALTER LIST terms RENAME TO conditions;              -- kolumnerna som använder den följer med
+SHOW LISTS;   DROP LIST status;
+SELECT * FROM status;                             -- värdena som en tabell (value, position): WHERE, ORDER BY och COUNT(*) fungerar
+SELECT * FROM status IN CONTEXT acme;             -- administratören: vad en rad i den kontexten kan hålla (ALL: de globala)
+CHECK LISTS;                                      -- raderna vars kontext inte ser sitt värde
+CREATE VIEW open_orders AS SELECT id, qty * price AS amount FROM orders WHERE status = 'OPEN';
+ALTER VIEW open_orders AS SELECT ...;   ALTER VIEW open_orders RENAME TO w;   DROP VIEW w;
+SHOW VIEWS;   DESCRIBE open_orders;   SELECT * FROM open_orders WHERE amount > 100;   -- en vy är ett SELECT med ett namn
+UPDATE open_orders SET customer = 'ACME' WHERE id = 7;   -- en vy över en tabell kan skrivas: dess WHERE läggs till
+CREATE VIEW open_only AS SELECT id, customer, status FROM orders WHERE status = 'OPEN' WITH CHECK OPTION;   -- raderna stannar i vyn</pre>
+    <ul>
+      <li><strong>Delade och vanliga listor</strong>, deklarerade som tabeller. En <em>delad</em> lista innehåller basdata: ett värde hålls från den kontext där det skrivs och i kontexterna under den (administratören i <code>ALL</code> skriver globala värden, som varje kontext håller). En <em>vanlig</em> lista har värden för en kontext var: en rad håller bara värdena i sin egen kontext, och samma text kan vara ett värde i två kontexter. <code>CREATE LIST</code> utan <code>SHARED</code> är en vanlig lista (det gjorde förut det som nu är <code>CREATE SHARED LIST</code>; de listor en databas har läses som delade). En delad tabell behöver delade listor, eftersom den inte kan referera till en vanlig tabell. <code>ALTER LIST l SET SHARED</code> / <code>SET NOT SHARED</code> ändrar sorten, och <code>SHOW LISTS</code> har en kolumn <code>shared</code>. En lista som görs i en kontext har sina värden där, så en global rad kan inte hålla dem: gör en lista för alla från <code>ALL</code>.</li>
+      <li>Inställningarna görs när listan skapas. <code>ORDER BY VALUE</code> (förvalet) sorterar värdena: text med bokstäver utan hänsyn till versaler och ett tal som ett tal (<code>5 days</code>, <code>10 DAYS</code>), tal efter storlek (6, 12, 25). <code>ORDER BY POSITION</code> behåller den ordning du la dem i. <code>ALLOW BLANK</code> (textlistor) gör den tomma texten <code>''</code> till ett värde: det finns alltid och visas först.</li>
+      <li>Ett värde är en valfri text på upp till 255 byte utan styrtecken: versaler och gemener, siffror, blanksteg och andra tecken. Det jämförs exakt, så <code>open</code> är inte <code>OPEN</code>. <code>NULL</code> avgörs av <code>NOT NULL</code>.</li>
+      <li>En lista har en typ, som sätts när den skapas: text (förvalet), <code>INT</code> eller <code>REAL</code>. En kolumn använder en lista av sin egen typ: <code>CHAR(n)</code> en textlista, <code>INT</code> en lista av <code>INT</code>. En <code>TEXT</code>-kolumn, som inte har någon längd, kan inte använda en lista. Värdet kontrolleras vid <code>INSERT</code>, <code>UPDATE</code> och <code>MOVE</code>. Ett värde som rader använder kan inte tas bort, och en lista som en kolumn använder kan inte tas bort.</li>
+      <li>Värden har en kontext som raderna i en delad tabell: ett värde som en session lägger till syns från dess kontext och nedåt, och ett som administratören lägger till i <code>ALL</code> syns överallt. En lista kan alltså delas av alla kontexter eller ha värden för bara en. En session ändrar bara värdena i sin egen kontext. Ett värde är unikt inom ett system.</li>
+      <li>Administratören gör och tar bort listor och ger kolumner en lista; en session som får skriva lägger till, tar bort och flyttar värdena i sin kontext. Sunset Studio visar listorna som knappar och har ett fält List i designern och i tabellens struktur. <em>+ New list</em> gör en lista (namn, typ, ordning, blanken och värdena), och kugghjulet på en lista öppnar dess värden och inställningar: lägg till ett värde (på en position), ta bort ett, flytta ett upp eller ned i en lista som behåller den ordning du ger, ändra ordningen eller blanken, eller ta bort listan. Inställningarna och <em>+ New list</em> är för administratören; en session som får skriva ändrar värdena i sin egen kontext.</li>
+    </ul>
+    <div class="note"><b>Läs mer</b>Varje regel finns i README (Lookup lists) och i <a href="contexts.md">contexts.md</a>, avsnitt 8.1 (på engelska).</div>
+  </section>
+
+  <section id="fks">
+    <h2>Främmande nycklar</h2>
+    <p class="sum">Kolumner som håller nyckeln till en rad i en annan tabell, så att en order inte kan höra till en kund som inte finns. När raden som pekas ut tas bort följer raderna som pekar på den med.</p>
+<pre class="syn">CREATE TABLE customer (id INT PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE ord (
+    id   INT PRIMARY KEY,
+    cust INT NOT NULL REFERENCES customer,              -- primärnyckeln i customer
+    note TEXT
+);
+CREATE TABLE line (
+    id  INT PRIMARY KEY,
+    ord INT REFERENCES ord (id) ON DELETE CASCADE,      -- eller RESTRICT
+    qty INT
+);
+CREATE TABLE stock (id INT PRIMARY KEY, pa INT, pb INT,
+    FOREIGN KEY (pa, pb) REFERENCES part (a, b));       -- en nyckel av flera kolumner
+ALTER TABLE ord ADD FOREIGN KEY (cust) REFERENCES customer;
+ALTER TABLE ord DROP FOREIGN KEY (cust);
+SHOW FOREIGN KEYS;
+
+INSERT INTO ord VALUES (1, 99, 'x');   -- fel: ingen rad i 'customer' har nyckeln id = 99
+DELETE FROM customer WHERE id = 1;     -- DELETE 1 (cascade: ord 3, line 12)</pre>
+    <ul>
+      <li>En främmande nyckel pekar på den andra tabellens primärnyckel eller på kolumnerna i ett unikt index. Typerna måste vara desamma. En rad som har <code>NULL</code> i kolumnerna pekar inte på något. En tabell kan peka på sig själv (<code>boss INT REFERENCES emp</code>).</li>
+      <li>Den kontrolleras vid <code>INSERT</code>, vid <code>UPDATE</code> när kolumnerna ändras, vid <code>MOVE</code> och när en främmande nyckel läggs till (raderna som finns kontrolleras).</li>
+      <li><code>DELETE</code> av en rad som pekas ut tar bort raderna som pekar på den, och raderna som pekar på dem, i alla tabellerna (<code>ON DELETE CASCADE</code>, förvalet). Svaret säger vad som togs med. Med <code>ON DELETE RESTRICT</code> nekas <code>DELETE</code> så länge en rad pekar på den.</li>
+      <li>Nyckeln i en rad som pekas ut kan inte ändras. En tabell, en kolumn eller en nyckel som en främmande nyckel behöver kan inte tas bort: ta bort den främmande nyckeln först.</li>
+      <li>Kolumnerna i en främmande nyckel får ett index, så att raderna som pekar på en rad hittas snabbt.</li>
+      <li>Sunset Studio visar vad en kolumn refererar till som en rullista i tabellens struktur (tabellerna, och vad en radering gör). När du ändrar den tas kolumnens främmande nyckel bort och den nya skapas; nekas den nya (en rad skulle förlora sin förälder) skapas den gamla igen. En främmande nyckel på flera kolumner visas där och hanteras under <em>Foreign keys</em>.</li>
+      <li>Kontexter: en rad pekar på raden i samma kontext (kund 1 i <code>acme</code> och i <code>globex</code> är två rader), och en cascade stannar i kontexten. En rad kan peka på en rad i en delad tabell som dess kontext ser. En främmande nyckel till en delad tabell kaskaderar aldrig: <code>DELETE</code> nekas så länge en rad pekar på den. En delad tabell kan inte peka på en vanlig. <code>MOVE</code> kräver föräldern i målkontexten.</li>
+    </ul>
+    <div class="note"><b>Läs mer</b>Alla regler finns i README (Foreign keys) och i <a href="contexts.md">contexts.md</a>, avsnitt 8.2.</div>
+  </section>
+
+  <section id="locks">
+    <h2>Lås</h2>
+    <p class="sum">För klienter till en server. En session låser celler, där en cell är en kolumn i en rad: en, flera i en rad, en hel rad eller en kolumn i många rader. Andra kan inte skriva en låst cell, men de celler som inte är låsta är fria.</p>
+<pre class="syn">LOCK product (price) WHERE id = 1;            -- lås cellen och se dess värden
+UPDATE product SET price = 9 WHERE id = 1;    -- skriv den; låset upphör
+LOCK product (price, currency) WHERE id = 1;  -- två celler i raden på en gång (alla eller ingen)
+UPDATE product SET price = 9, currency = 'EUR' WHERE id = 1;   -- båda skrivs: båda låsen upphör
+LOCK product WHERE id = 1;                    -- hela raden: alla dess kolumner
+LOCK product (price) WHERE price > 100;       -- en kolumn i varje rad som WHERE hittar
+UNLOCK product WHERE id = 1;                  -- släpp utan att skriva (hela raden)
+UNLOCK product (currency) WHERE id = 1;       -- släpp en cell
+UNLOCK;                                       -- släpp allt
+SHOW LOCKS [table];                           -- vem som håller vad, och hur länge</pre>
+    <ul>
+      <li>Ett <code>LOCK</code> av flera celler är allt eller inget: om en av dem är låst av någon annan låses ingen, och satsen väntar (eller säger vem som håller den). Ett <code>UPDATE</code> släpper de celler det skriver; en cell i raden som det inte skriver förblir låst tills <code>UNLOCK</code>.</li>
+      <li>I Sunset Studio låser ett klick på en cell den; i redigeringsläget låser <em>Edit row</em> hela raden, och <em>Save row</em> skriver de ändrade cellerna och släpper raden.</li>
+      <li>En sats som behöver en låst cell väntar, och klienten kan ge upp väntan (<em>Cancel wait</em> i Sunset Studio, Ctrl-C i skalet). Serverns låstimeout svarar med <code>lock_timeout</code> och säger vem som håller cellen.</li>
+      <li><code>DELETE</code> och <code>DROP TABLE</code> väntar på låsen i sina rader och tabeller.</li>
+      <li>Ett lås som hållits i mer än fem minuter tas tillbaka när någon annan vill ha cellen, och sessionen som förlorade det får <code>lock_lost</code>.</li>
+      <li>Det interaktiva skalet mot en datakatalog har ingen session, så <code>LOCK</code> ger ett fel där. Detaljerna finns i <a href="remote.md">remote.md</a>.</li>
+    </ul>
+  </section>
+
+  <section id="transactions">
+    <h2>Transaktioner</h2>
+    <p class="sum">Flera ändringar som en: de sparas tillsammans med <code>COMMIT</code>, tas tillbaka tillsammans med <code>ROLLBACK</code>, och ingen annan ser dem förrän de är sparade. Varje databas väljer om den har transaktioner.</p>
+<pre class="syn">ALTER DATABASE shop SET TRANSACTIONS OPTIONAL;   -- OFF (förval) | OPTIONAL | ALWAYS
+BEGIN;                                           -- OPTIONAL: ändringarna som följer är en
+UPDATE account SET balance = balance - 30 WHERE id = 1;
+UPDATE account SET balance = balance + 30 WHERE id = 2;
+COMMIT;                                          -- eller ROLLBACK
+SHOW TRANSACTION;                                -- öppen?, sedan när, hur många ändringar
+SHOW TRANSACTIONS;                               -- databasens öppna (administratören)</pre>
+    <ul>
+      <li><strong>OFF</strong>: varje sats sparas direkt, och <code>BEGIN</code> nekas. <strong>OPTIONAL</strong>: likadant tills <code>BEGIN</code>. <strong>ALWAYS</strong>: den första ändringen påbörjar en transaktion av sig själv, och inget sparas förrän <code>COMMIT</code>.</li>
+      <li>Andra ser de sparade raderna; transaktionen ser sina egna ändringar.</li>
+      <li>En transaktion håller de celler den ändrar tills den slutar: en annan session kan ändra radens andra celler, men väntar på en hållen cell. En rad som transaktionen lägger till, tar bort eller låser hålls hel.</li>
+      <li><code>COMMIT</code> kontrollerar unika nycklar, främmande nycklar och en vys <code>WITH CHECK OPTION</code> igen. Går det inte nekas <code>COMMIT</code> och transaktionen är kvar öppen.</li>
+      <li>DDL (<code>CREATE</code>, <code>ALTER</code>, <code>DROP</code>), <code>SET CONTEXT</code> och <code>USE</code> av en annan databas nekas medan en transaktion är öppen. En sats som misslyckas ändrar inget, och transaktionen fortsätter.</li>
+      <li>När sessionen slutar rullas transaktionen tillbaka, och en som varit stilla längre än <code>transaction-timeout</code> (10 minuter) rullas tillbaka.</li>
+      <li>Skalet visar en öppen transaktion i prompten (<code>sunset(shop*)&gt;</code>) och frågar vid <code>quit</code>. I Sunset Studio finns en rad med <em>Begin</em>, <em>Commit</em> och <em>Rollback</em>, och administratören väljer nivån bredvid databasen. Mer i <a href="transactions.md">transactions.md</a>.</li>
+    </ul>
+  </section>
+
+  <section id="contexts">
+    <h2>Kontexter</h2>
+    <p class="sum">En databas, hållen isär för flera parter. Motorn sköter uppdelningen, så en sats som glömmer ett <code>WHERE</code> läcker ingenting.</p>
+    <p>En kontext är en sökväg på ett till tre namn, ett system, en domän och ett namnrum: <code>acme/sales/web</code>. En session är i en kontext och ser raderna där och i kontexterna under den, aldrig de parallella. <code>INSERT</code> lägger en rad i sessionens kontext. En primärnyckel är unik inom en kontext, så två företag kan båda ha kund 1.</p>
+<pre class="syn">CREATE CONTEXT acme/sales;               -- administratören gör dem
+RENAME CONTEXT acme/sales TO trade;      -- bara det sista namnet ändras
+DROP CONTEXT acme/trade;                 -- nekas så länge den har rader eller kontexter under sig
+SHOW CONTEXTS;   SHOW CONTEXT;
+
+SET CONTEXT acme/sales;                  -- gå till en kontext
+SET CONTEXT ALL;                         -- administratören: alla rader
+SET CONTEXT;                             -- tillbaka till den första kontexten
+SELECT *, ROW_CONTEXT FROM cart;         -- administratören: varje rads kontext (tom: ALL)
+SELECT id FROM cart WHERE ROW_CONTEXT = 'acme';
+MOVE item WHERE id = 7 TO acme/hr;       -- ge rader en annan kontext
+CREATE SHARED TABLE country (code CHAR(2) PRIMARY KEY, name TEXT NOT NULL);</pre>
+    <ul>
+      <li>Namn använder små bokstäver, siffror, <code>_</code> och <code>-</code>. Ett namn med <code>-</code> eller en inledande siffra skrivs som en sträng: <code>CREATE CONTEXT 'acme/2024-q1';</code>.</li>
+      <li>En <strong>delad tabell</strong> är tvärtom: en session ser raderna i sin egen kontext och i kontexterna ovanför, men ändrar bara sina egna. Bra för länder, enheter och skattesatser.</li>
+      <li>En klient med en kontexttoken kan bara gå till de kontexter som dess behörigheter täcker, och bara skriva där en behörighet säger <code>write</code>. En session kan inte byta kontext medan den håller lås.</li>
+    </ul>
+    <div class="note"><b>Läs mer</b>Designen och varje regel finns i <a href="contexts.md">contexts.md</a> (på engelska).</div>
+  </section>
+
+  <section id="server">
+    <h2>Server och klienter</h2>
+    <p class="sum">Samma program är servern. Varje anrop kräver en token, och en anslutning utanför den här datorn kräver TLS.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Kommando</th><th>Vad det gör</th></tr></thead>
+      <tbody>
+        <tr><td><code>sunset serve</code></td><td>Serverar datakatalogen över HTTP och JSON, med Sunset Studio på <code>/</code>. <code>sunset serve --help</code> listar flaggorna. Inställningarna kan stå i <code>server.conf</code> i datakatalogen (<code>--init-config</code> skapar den, <code>--show-config</code> visar vad som gäller); en flagga går före filen för den körningen. Från promten: <code>SHOW SERVER SETTINGS;</code> och <code>SET SERVER 'max-connections' = 128;</code> (administratör): en gräns ändras direkt och sparas i filen, resten väntar på en omstart. <code>SHOW MEMORY;</code> (administratör) visar minnet som processen håller, och vad raderna och indexen tar.</td></tr>
+        <tr><td><code>sunset token</code></td><td>Visar administratörens token. <code>token create</code>, <code>list</code> och <code>revoke</code> hanterar token som bara når vissa kontexter (<code>sunset token --help</code>).</td></tr>
+        <tr><td><code>sunset cert init</code></td><td>Gör serverns certifikat. <code>cert show</code> skriver ut dess fingeravtryck, som klienter fäster med <code>--fingerprint</code>.</td></tr>
+        <tr><td><code>sunset client</code></td><td>Registrerar de program som servern känner igen på deras certifikat, så att en token kan knytas till ett av dem.</td></tr>
+        <tr><td><code>sunset --connect HOST:PORT</code></td><td>Skalet mot en server. Med <code>https://</code> är anslutningen krypterad.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Ett vanligt <code>sunset</code> på en dator där en server har datakatalogen ansluter till den av sig självt och säger det. <code>--local</code> stänger av det. Hur lagren hänger ihop står i <a href="security-map.sv.html">säkerhetskartan</a>.</p>
+  </section>
+
+  <section id="recipes">
+    <h2>Recept</h2>
+    <div class="cols">
+      <div>
+        <h3>Kopiera en tabell till en ny</h3>
+<pre class="syn">CREATE TABLE new (id INT PRIMARY KEY, name TEXT);
+INSERT INTO new SELECT id, name FROM old;
+DROP TABLE old;
+ALTER TABLE new RENAME TO old;</pre>
+        <h3>Lägg till en obligatorisk kolumn i en tabell med rader</h3>
+<pre class="syn">ALTER TABLE product ADD COLUMN unit TEXT;
+UPDATE product SET unit = 'pcs';
+ALTER TABLE product ALTER COLUMN unit SET NOT NULL;</pre>
+        <h3>Se om en sökning använder ett index</h3>
+<pre class="syn">EXPLAIN SELECT * FROM product WHERE price &gt;= 4;</pre>
+      </div>
+      <div>
+        <h3>Ändra ett pris utan att krocka med andra</h3>
+<pre class="syn">LOCK product (price) WHERE id = 1;
+UPDATE product SET price = 9 WHERE id = 1;</pre>
+        <h3>Ge ett program en egen del av datan</h3>
+<pre class="term"><span class="p">$</span> <b>sunset -d data -c "USE shop; CREATE CONTEXT acme/web;"</b>
+<span class="p">$</span> <b>sunset token create --grant acme/web:write</b></pre>
+        <h3>Ta ut rader till ett annat program</h3>
+<pre class="term"><span class="p">$</span> <b>sunset -F json -c "USE shop; SELECT * FROM product;"</b></pre>
+      </div>
+    </div>
+  </section>
+
+  <footer>Den här sidan är en guide med exempel. De fullständiga reglerna, med alla specialfall, finns i <a href="https://github.com/frebeswe/sunset/blob/main/README.md">README</a> (på engelska), och designen av servern och kontexterna i <a href="remote.md">remote.md</a> och <a href="contexts.md">contexts.md</a>.</footer>
+  <p class="docver">
+<!-- sunset-version:begin -->
+sunset 0.1.0
+<!-- sunset-version:end -->
+  &middot; bygget av ett program: <code>sunset --version</code>, eller längst ner i Sunset Studio.</p>
+</div>
+</body>
+</html>

@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunset help</title>
+<style>
+/* The long form of the help: what the shell, Sunset Studio and the SQL of sunset do, with examples.
+   The short form is the 'help' command (the same text is in the Help panel of Sunset Studio).
+   The page is self-contained: no scripts and no external fonts or files. */
+/* sunset-theme:begin */
+/* The colours and type of Sunset ("Afterglow"): a black bar with the orange sun, the orange of the
+   terminal (colour 202) as the only accent, and warm greys. This is the only place that has them.
+   tools/theme.sh puts this text into web/console.html and docs/*.html; do not edit it there. */
+:root {
+  --bg: #f5f2ef; --panel: #ffffff; --text: #1a1411; --muted: #665a50; --faint: #7a6d62; --line: #ddd3ca;
+  --accent: #d9480f; --accent-text: #ffffff; --ok: #2b7a3d; --bad: #b42318; --bad-bg: #fdecea;
+  --lock: #fff0c9; --lock-other: #fddcd7; --code: #efe9e3; --hover: #f1ebe5;
+  --head-bg: #000000; --head-text: #f2e6d9; --head-line: #4a2a14; --head-bad: #ff8a80; --head-ok: #5be37d; --head-warn: #ffc857; --logo: #ff5f00;
+  --term-bg: #000000; --term: #ff5f00; --term-dim: #c24c00; --term-line: #3a1700; --term-soft: #e3a173; --term-scroll: #3d1f0c;
+  --c-tls: #0f766e; --c-client: #7c3aed; --c-token: #b45309; --c-ctx: #1d4ed8;
+  --font-head: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b0908; --panel: #151110; --text: #f2e6d9; --muted: #a68f7c; --faint: #8a7767; --line: #2e1f15;
+    --accent: #ff5f00; --accent-text: #0b0908; --ok: #6fcf86; --bad: #ff8a80; --bad-bg: #3a1a17;
+    --lock: #3d2a0c; --lock-other: #4a1d19; --code: #1c1613; --hover: #1f1814;
+    --c-tls: #4fd1c5; --c-client: #b69cff; --c-token: #ffb454; --c-ctx: #6cb6ff; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b0908; --panel: #151110; --text: #f2e6d9; --muted: #a68f7c; --faint: #8a7767; --line: #2e1f15;
+  --accent: #ff5f00; --accent-text: #0b0908; --ok: #6fcf86; --bad: #ff8a80; --bad-bg: #3a1a17;
+  --lock: #3d2a0c; --lock-other: #4a1d19; --code: #1c1613; --hover: #1f1814;
+  --c-tls: #4fd1c5; --c-client: #b69cff; --c-token: #ffb454; --c-ctx: #6cb6ff; color-scheme: dark;
+}
+.docver { margin: 6px 0 0; font: 12px/1.4 var(--font-mono); color: var(--faint); }
+/* sunset-theme:end */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 15px/1.6 var(--font-body); }
+.site { background: var(--head-bg); color: var(--head-text); border-bottom: 1px solid var(--head-line);
+  padding-block: 11px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.site div { max-width: 980px; margin: 0 auto; display: flex; align-items: center; gap: 9px; font: 600 16px var(--font-head); }
+.site .sun { width: 22px; height: 22px; color: var(--logo); flex: none; }
+.site span { opacity: .65; font-weight: 400; font-size: 13px; margin-left: 4px; }
+.site nav { margin-left: auto; display: flex; gap: 14px; font: 400 13px var(--font-body); }
+.site a { color: inherit; opacity: .8; text-decoration: none; }
+.site a:hover { opacity: 1; text-decoration: underline; }
+.page { max-width: 980px; margin: 0 auto; padding: 32px max(16px, env(safe-area-inset-left, 0px)) 72px; }
+h1 { font: 600 30px/1.15 var(--font-head); letter-spacing: -0.01em; margin: 0 0 8px; text-wrap: balance; }
+h2 { font: 600 22px/1.25 var(--font-head); margin: 0 0 6px; text-wrap: balance; scroll-margin-top: 16px; }
+h3 { font: 600 12px/1.3 var(--font-head); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 26px 0 8px; }
+p { margin: 0 0 10px; max-width: 74ch; }
+ul { margin: 0 0 10px; padding-left: 20px; max-width: 76ch; }
+li + li { margin-top: 4px; }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font: 500 0.88em var(--font-mono); background: var(--code); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.lede { max-width: 66ch; color: var(--muted); font-size: 16px; }
+.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 0; padding: 0; list-style: none; }
+.toc li { margin: 0; }
+.toc a { display: block; padding: 3px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel);
+  color: var(--text); text-decoration: none; font: 500 13px var(--font-head); }
+.toc a:hover { border-color: var(--accent); color: var(--accent); }
+section { margin-top: 52px; }
+.sum { color: var(--muted); max-width: 70ch; margin-bottom: 14px; }
+.tablewrap { overflow-x: auto; margin: 10px 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 460px; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+tr:last-child th, tr:last-child td { border-bottom: 0; }
+thead th { font: 600 11.5px var(--font-head); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); background: var(--code); }
+td:first-child { white-space: nowrap; }
+td code { background: none; padding: 0; }
+td:first-child code { color: var(--accent); font-weight: 600; }
+pre { margin: 10px 0 14px; padding: 11px 14px; border-radius: 8px; overflow-x: auto; font: 13px/1.55 var(--font-mono); }
+pre.syn { background: var(--panel); border: 1px solid var(--line); }
+pre.term { background: var(--term-bg); color: var(--term); border: 1px solid var(--term-line); }
+pre.term .p { color: var(--term-dim); }
+pre.term b { font-weight: 700; }
+pre.term i { font-style: normal; color: var(--term-dim); }
+.note { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 12px 0; max-width: 78ch; font-size: 14px; }
+.note b { font: 600 11px var(--font-head); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-right: 8px; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 28px; }
+.cols > div { min-width: 0; }
+footer { margin-top: 56px; color: var(--muted); font-size: 13px; max-width: 74ch; }
+@media (max-width: 520px) { h1 { font-size: 25px; } }
+</style>
+<!-- sunset-icon:begin -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg class='sun' xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 32 32' width='32' height='32' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' color='%23ff5f00' aria-hidden='true'%3E%3Ccircle cx='16' cy='16' r='5.6'/%3E%3Cline x1='25.40' y1='16.00' x2='29.00' y2='16.00'/%3E%3Cline x1='22.65' y1='22.65' x2='25.19' y2='25.19'/%3E%3Cline x1='16.00' y1='25.40' x2='16.00' y2='29.00'/%3E%3Cline x1='9.35' y1='22.65' x2='6.81' y2='25.19'/%3E%3Cline x1='6.60' y1='16.00' x2='3.00' y2='16.00'/%3E%3Cline x1='9.35' y1='9.35' x2='6.81' y2='6.81'/%3E%3Cline x1='16.00' y1='6.60' x2='16.00' y2='3.00'/%3E%3Cline x1='22.65' y1='9.35' x2='25.19' y2='6.81'/%3E%3C/svg%3E">
+<!-- sunset-icon:end -->
+</head>
+<body>
+<div class="site"><div><!-- sunset-sun:begin -->
+<svg class="sun" viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" color="#ff5f00" aria-hidden="true"><circle cx="16" cy="16" r="5.6"/><line x1="25.40" y1="16.00" x2="29.00" y2="16.00"/><line x1="22.65" y1="22.65" x2="25.19" y2="25.19"/><line x1="16.00" y1="25.40" x2="16.00" y2="29.00"/><line x1="9.35" y1="22.65" x2="6.81" y2="25.19"/><line x1="6.60" y1="16.00" x2="3.00" y2="16.00"/><line x1="9.35" y1="9.35" x2="6.81" y2="6.81"/><line x1="16.00" y1="6.60" x2="16.00" y2="3.00"/><line x1="22.65" y1="9.35" x2="25.19" y2="6.81"/></svg>
+<!-- sunset-sun:end -->sunset<span>help</span><nav><a href="help.sv.html">Svenska</a><a href="security-map.html">Security map</a><a href="https://github.com/frebeswe/sunset/blob/main/README.md">README</a></nav></div></div>
+<div class="page">
+  <header>
+    <h1>Sunset help</h1>
+    <p class="lede">What you can type in the shell, in Sunset Studio and in a script, with an example for each thing. In the shell, <code>help</code> prints a short form of the same.</p>
+  </header>
+  <ul class="toc" aria-label="Contents">
+    <li><a href="#start">Starting</a></li>
+    <li><a href="#shell">The shell</a></li>
+    <li><a href="#console">Sunset Studio</a></li>
+    <li><a href="#formats">Output formats</a></li>
+    <li><a href="#types">Types and names</a></li>
+    <li><a href="#ddl">Databases, tables, indexes</a></li>
+    <li><a href="#dml">Rows</a></li>
+    <li><a href="#expr">Expressions</a></li>
+    <li><a href="#functions">Functions</a></li>
+    <li><a href="#values">Values and DEFAULT</a></li>
+    <li><a href="#lists">Lookup lists</a></li>
+    <li><a href="#fks">Foreign keys</a></li>
+    <li><a href="#locks">Locks</a></li>
+    <li><a href="#contexts">Contexts</a></li>
+    <li><a href="#server">Server and clients</a></li>
+    <li><a href="#recipes">Recipes</a></li>
+  </ul>
+
+  <section id="start">
+    <h2>Starting</h2>
+    <p class="sum">One program, <code>sunset</code>. Without options it opens the data directory (<code>~/.sunset</code>, or <code>$SUNSET_DATA</code>) and starts a shell.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Option</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>sunset DATABASE</code></td><td>Start the shell and run <code>USE DATABASE;</code> first.</td></tr>
+        <tr><td><code>-d DIR</code></td><td>The data directory. Only one sunset process at a time can use one.</td></tr>
+        <tr><td><code>-c SQL</code></td><td>Run these statements and exit. They stop at the first error.</td></tr>
+        <tr><td><code>-f FILE</code></td><td>Run the statements in a file and exit.</td></tr>
+        <tr><td><code>-F FORMAT</code></td><td>Present results as <code>table</code>, <code>csv</code>, <code>json</code>, <code>jsonl</code>, <code>yaml</code> or <code>xml</code>.</td></tr>
+        <tr><td><code>--connect HOST:PORT</code></td><td>Use a sunset server instead of the data directory. The token comes from <code>$SUNSET_TOKEN</code>, <code>--token-file</code> or <code>--token</code>.</td></tr>
+        <tr><td><code>--context PATH</code></td><td>Start in this context (<code>SET CONTEXT PATH</code> right after <code>USE</code>).</td></tr>
+        <tr><td><code>--version</code>, <code>--help</code></td><td>The version and build information, or the options.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="note"><b>Windows and WSL</b>The data directory of Windows (<code>%USERPROFILE%\.sunset</code>) and that of WSL (<code>~/.sunset</code>) are two different places, so a Windows shell does not see a database that was made in WSL. Let a server in WSL serve it (<code>sunset serve</code>, and <code>sunset token</code> for the token) and connect from Windows: <code>$env:SUNSET_TOKEN = "..."</code> and <code>sunset --connect 127.0.0.1:8080 shop</code>. Do not point <code>-d</code> at <code>\\wsl$\...</code>: the lock does not hold between Windows and Linux.</div>
+    <p>The statements can come three ways: typed in the shell, with <code>-c</code> or <code>-f</code>, or piped in. The exit status is <code>0</code> when everything worked, <code>1</code> when a statement failed and <code>2</code> for wrong options. A last statement without <code>;</code> is accepted outside the shell.</p>
+<pre class="term"><span class="p">$</span> <b>sunset -c "CREATE DATABASE shop;"</b>
+CREATE DATABASE
+<span class="p">$</span> <b>echo "SELECT 1 + 2;" | sunset</b>
+<span class="p">$</span> <b>sunset -F csv -f report.sql &gt; report.csv</b></pre>
+  </section>
+
+  <section id="shell">
+    <h2>The shell</h2>
+    <p class="sum">The prompt is <code>sunset&gt;</code>, and <code>sunset(shop)&gt;</code> once a database is in use. A statement that is complete on one line runs when you press Enter, with no <code>;</code>. One that is not complete (a <code>(</code> that is not closed, a name that is missing) goes on on the next line and ends with <code>;</code>, and so does a line that ends in a backslash. In a script or a pipe every statement ends with <code>;</code>. An error does not end the shell.</p>
+    <h3>Commands of the shell</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>help</code></td><td>Shows the short help (also <code>.help</code>): alone it lists the topics, <code>help lists</code> shows one, <code>help join</code> looks for a word in the statements, and <code>help all</code> shows everything. Tab completes the topics.</td></tr>
+        <tr><td><code>version</code></td><td>Shows the version and the build information (also <code>build</code>).</td></tr>
+        <tr><td><code>quit</code></td><td>Shuts down and exits (also <code>exit</code>, <code>.quit</code>, <code>SHUTDOWN;</code> and Ctrl-D). On shutdown big tables are compacted, files are synced and the indexes saved.</td></tr>
+        <tr><td><code>clear</code></td><td>Clears the screen and the scrollback (also Ctrl-L, which keeps what you have typed).</td></tr>
+        <tr><td><code>color</code></td><td>Changes the text colour: <code>color green</code>, <code>color 202</code>, <code>color #ff8800</code>, <code>color off</code>, <code>color default</code>. <code>color list</code> shows every choice, <code>color</code> alone the current one. The choice is saved.</td></tr>
+        <tr><td><code>format</code></td><td>Shows or changes how results are presented: <code>format csv</code>. <code>format default</code> is the table. The choice is saved.</td></tr>
+        <tr><td><code>set</code></td><td>Lists the saved settings, or changes one: <code>set color green</code>, <code>set csv-delimiter semicolon</code>.</td></tr>
+      </tbody>
+    </table></div>
+    <p>The commands work with or without a leading <code>.</code> or a trailing <code>;</code>. The default colour is the orange of this page (colour 202). <code>SUNSET_COLOR</code> overrides the saved colour and <code>NO_COLOR</code> starts the shell without colour.</p>
+<pre class="term"><span class="p">sunset&gt;</span> <b>format csv</b>
+ Output format set to csv (saved).
+<span class="p">sunset&gt;</span> <b>USE shop</b>
+<span class="p">sunset(shop)&gt;</span> <b>SELECT * FROM product;</b>
+id,name,price
+1,Green apple,2.5</pre>
+
+    <h3>Settings</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Setting</th><th>Meaning</th><th>Default</th></tr></thead>
+      <tbody>
+        <tr><td><code>color</code></td><td>The text colour of the shell: a name, <code>0</code>-<code>255</code>, <code>#rrggbb</code> or <code>off</code>.</td><td>orange</td></tr>
+        <tr><td><code>format</code></td><td>How results are presented.</td><td>table</td></tr>
+        <tr><td><code>csv-delimiter</code></td><td>The field separator of <code>csv</code>: <code>comma</code>, <code>semicolon</code>, <code>tab</code> or <code>pipe</code>.</td><td>comma</td></tr>
+        <tr><td><code>csv-decimal</code></td><td>The decimal sign of a <code>REAL</code> in <code>csv</code>: <code>point</code> or <code>comma</code>.</td><td>point</td></tr>
+      </tbody>
+    </table></div>
+    <p>They are kept in the file <code>settings</code> in the data directory, which can be edited by hand while no shell runs. Only the interactive shell reads them, so a format that you chose there never changes the output of a script.</p>
+
+    <h3>Line editing</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Key</th><th>Action</th></tr></thead>
+      <tbody>
+        <tr><td>Up, Down</td><td>Browse the history. It is kept between sessions in the file <code>history</code> (the last 1000 statements, readable only by you).</td></tr>
+        <tr><td>Left, Right, Home, End</td><td>Move the cursor (also Ctrl-B, Ctrl-F, Ctrl-A, Ctrl-E).</td></tr>
+        <tr><td>Backspace, Delete</td><td>Delete the character before or under the cursor.</td></tr>
+        <tr><td>Tab</td><td>Complete the word before the cursor (at the end of a word), from what may come at that place: after <code>rename</code> only <code>context</code>, after <code>from</code> the tables, after <code>use</code> the databases, in <code>where</code> the columns of the tables named, in <code>primary key (</code> the columns made so far, after <code>color</code>, <code>format</code> and <code>set csv-delimiter</code> their values. A <code>-</code> after a letter is part of the word (<code>acme-corp</code>, <code>bright-red</code>). A reserved word is written in the case you typed (<code>ren</code> gives <code>rename</code>). If several words fit, what they share is filled in; if there is nothing more, nothing happens.</td></tr>
+        <tr><td>Ctrl-U, Ctrl-K, Ctrl-W</td><td>Delete to the start of the line, to the end of the line, the previous word.</td></tr>
+        <tr><td>Ctrl-C</td><td>Cancel the current input, also a half-typed statement. While a statement waits on a server it gives up the wait.</td></tr>
+        <tr><td>Ctrl-D</td><td>On an empty line: shut down and exit.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="console">
+    <h2>Sunset Studio</h2>
+    <p class="sum">The web page of sunset: one page that a server (<code>sunset serve</code>) gives at its address, for example <code>http://127.0.0.1:8080/</code>. Paste a token, choose a database, click a table or type a statement, and run it with <strong>Ctrl+Enter</strong>.</p>
+    <h3>Commands in the statement box</h3>
+    <p>The box takes every SQL statement on this page, and the commands of the shell that make sense on a page. The commands are the page's own and are not sent to the server.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>help</code></td><td>Opens the Help panel: the commands of the console and the SQL that the server understands (the same button is in the bar). <code>help lists</code> goes to a topic; other words are put in its search box.</td></tr>
+        <tr><td><code>version</code></td><td>Shows the version of the server (also <code>build</code>).</td></tr>
+        <tr><td><code>quit</code></td><td>Disconnects (also <code>exit</code>).</td></tr>
+        <tr><td><code>clear</code></td><td>Clears the result.</td></tr>
+        <tr><td><code>format</code></td><td>Shows or changes the output format: <code>format csv</code>, <code>format default</code> (also <code>set format csv</code>).</td></tr>
+        <tr><td><code>theme</code></td><td>Shows or changes the colours of the page: <code>theme dark</code>, <code>light</code> or <code>auto</code> (also <code>color</code> and <code>set theme dark</code>).</td></tr>
+        <tr><td><code>set</code></td><td>Lists the settings of the console (<code>format</code> and <code>theme</code>). <code>SET CONTEXT</code> is still a statement.</td></tr>
+        <tr><td><code>USE</code>, <code>UNUSE</code></td><td>Choose the database of the page, as the list does.</td></tr>
+      </tbody>
+    </table></div>
+    <h3>The page</h3>
+    <ul>
+      <li><strong>Database, Context.</strong> The lists choose where the statements run. A token for one database, or for some contexts, shows only what it may use. The bar shows the context and whether you may write there.</li>
+      <li><strong>Tables.</strong> Click a table to write its <code>SELECT</code> in the SQL editor (<code>SELECT * FROM orders o</code>), and Run to see its rows. Tick <em>Join on click</em> above the chips, and a click on another table, list or view then joins it with <code>LEFT JOIN</code> on the keys between them, with an alias (with no key, the <code>ON</code> is left for you to write); what the <code>SELECT</code> reads has an orange frame. Without the tick each click starts a new <code>SELECT</code>. <em>Clear</em>, next to <em>Run</em>, empties the editor, and the next click starts a new <code>SELECT</code>. The cog opens the designer, where columns and indexes are changed. <em>+ New table</em> makes a table; tick <em>Shared table</em> to make a shared table (base data that the contexts below can read: write its rows in <code>ALL</code> to share them with everyone). A shared table has a dotted line under its name on the chip. Both are for the administrator.</li>
+      <li><strong>Errors.</strong> A syntax error says its line and column, and the word where the statement goes wrong is selected in the SQL editor.</li>
+      <li><strong>Columns while you type.</strong> After <code>o.</code> in the SQL editor (and in the <code>SELECT</code> of a view: <em>+ New view</em> and <em>Definition</em>), where <code>o</code> is the alias (or the name) of a table, list or view of the statement, a list of its columns opens under the cursor, also in the select list before the <code>FROM</code> is reached. The letters after the dot narrow it, the arrow keys move in it, <em>Enter</em> or <em>Tab</em> (or a click) writes the column, and <em>Esc</em> closes it; <em>Ctrl+Space</em> opens it again.</li>
+      <li><strong>Templates.</strong> A table that you click is chosen: it gets the orange ring, and the buttons <em>select</em>, <em>insert</em>, <em>update</em> and <em>delete</em> write a statement for it in the statement box, with the columns and the key of the table. The value of the key is left empty for you to fill in, and the cursor is there. The key is the primary key, or else a unique index, or else all of the columns.</li>
+      <li><strong>Edit mode.</strong> In the table format, click a cell to lock it and change it, add a row, or delete one. The cell stays locked for others until you save or cancel. <em>Edit row</em> locks the whole row and opens all its cells: change several, and <em>Save row</em> writes them together and lets go of the row. A column that uses a list, or refers to another table, is a drop-down with the values that it can have.</li>
+      <li><strong>Show locks.</strong> A panel with every locked cell of the database: who holds it and for how long. A cell locked by someone else is red, one that you hold is yellow. <em>Unlock all</em> lets go of yours.</li>
+      <li><strong>Output format.</strong> The page's own table, or the text that the server makes in another format.</li>
+      <li><strong>Trace.</strong> A black window with every statement that the page sends, the way a terminal shows them. <em>Show reads</em> adds the <code>SELECT</code>s that the page makes for itself, <em>Show timing</em> adds the time and duration of each statement, and <em>Copy</em> puts what you have marked in the window on the clipboard. The token is never in it.</li>
+      <li><strong>Prompt.</strong> The shell of sunset in the page, in the same session as the page: the prompt says the database, the context and an open transaction (<code>sunset(shop*@acme)&gt;</code>), Enter runs a whole statement, Tab completes, the arrows go through what was typed, and <code>help</code>, <code>format</code>, <code>clear</code> and <code>quit</code> work as in the shell. <code>USE</code> in the prompt chooses the database of the page, and what you change in the page (the database, the context, Begin, Commit, Rollback) is written in the prompt as the command that does it.</li>
+      <li><strong>Help, Trace and Prompt are palettes.</strong> They open as black windows on the right, the help on top and under it either Trace or the prompt, and the page makes room for them. Help and Prompt are open after the login, and a window that is alone takes the whole height. The help has a search box: from three characters every place is marked as you type, and Prev and Next go between them. The page itself stays on the left.</li>
+      <li><strong>Connected.</strong> The bar says <em>connected</em> in green when the page has a session, and <em>not connected</em> in red when it has not. The foot of the page tells the version and the build of the server.</li>
+      <li><strong>Theme.</strong> Follow the system, dark or light. The choice is the only thing that the page keeps in the browser.</li>
+    </ul>
+  </section>
+
+  <section id="formats">
+    <h2>Output formats</h2>
+    <p class="sum">The table is for people. The others are for programs.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Format</th><th>A query gives</th><th>A status message (<code>INSERT 2</code>) gives</th></tr></thead>
+      <tbody>
+        <tr><td><code>table</code></td><td>The table, with <code>(n rows)</code>.</td><td>The text.</td></tr>
+        <tr><td><code>csv</code></td><td>A header line and one line per row.</td><td>The text, as one field.</td></tr>
+        <tr><td><code>json</code></td><td>An array of objects.</td><td><code>{"status": "INSERT", "rows": 2}</code></td></tr>
+        <tr><td><code>jsonl</code></td><td>One compact object per row.</td><td><code>{"status":"INSERT","rows":2}</code></td></tr>
+        <tr><td><code>yaml</code></td><td>A list of mappings.</td><td><code>status</code> and <code>rows</code></td></tr>
+        <tr><td><code>xml</code></td><td><code>&lt;result&gt;&lt;row&gt;...&lt;/row&gt;&lt;/result&gt;</code></td><td><code>&lt;status&gt;</code> and <code>&lt;rows&gt;</code></td></tr>
+      </tbody>
+    </table></div>
+    <p>The format comes from, in this order: <code>FORMAT</code> at the end of the statement, <code>-F</code>, the variable <code>SUNSET_FORMAT</code>, the setting <code>format</code> of the interactive shell, and <code>table</code>.</p>
+<pre class="syn">SELECT * FROM customer FORMAT JSON;   -- this answer only (also SHOW, DESCRIBE, EXPLAIN)
+SELECT * FROM product FORMAT CSV (;,);   -- ; between the fields, and a decimal comma
+SELECT * FROM product FORMAT CSV (;);    -- ;, and the decimal sign as usual</pre>
+    <p>In the parentheses after <code>FORMAT CSV</code> the first character is the delimiter (<code>,</code> <code>;</code> <code>|</code> or the word <code>TAB</code>) and the second, which may be left out, the decimal sign of a <code>REAL</code> (<code>.</code> or <code>,</code>). They are written as they are: a <code>;</code> in the parentheses does not end the statement. <code>()</code>, a character that cannot be there and the same character twice (<code>(,,)</code>) are refused. In the shell <code>format csv (;,)</code> does the same for every answer, and <code>set csv-decimal comma</code> or <code>--csv-decimal comma</code> chooses the decimal comma.</p>
+    <p>In Sunset Studio the list <em>Output format</em> follows a <code>FORMAT</code> of the statement, and keeps it. With the format csv two lists choose the delimiter and the decimal sign.</p>
+  </section>
+
+  <section id="types">
+    <h2>Types and names</h2>
+    <p class="sum">Five types, and names that are not case sensitive.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Type</th><th>Holds</th></tr></thead>
+      <tbody>
+        <tr><td><code>INT</code></td><td>A 64-bit integer.</td></tr>
+        <tr><td><code>REAL</code></td><td>A 64-bit floating point number.</td></tr>
+        <tr><td><code>TEXT</code></td><td>UTF-8 text of any length.</td></tr>
+        <tr><td><code>DATE</code></td><td>A moment in time, with a date and a time of day, written as ISO 8601 in UTC: <code>2026-01-01T23:20:01Z</code>. A client shows the whole value or cuts it to the date.</td></tr>
+        <tr><td><code>CHAR(n)</code></td><td>UTF-8 text of at most <code>n</code> characters, <code>n</code> from 1 to 255. A limit, not a width: nothing is padded. Good for the columns of a key.</td></tr>
+      </tbody>
+    </table></div>
+    <ul>
+      <li>There is no boolean type: <code>TRUE</code> and <code>FALSE</code> are <code>1</code> and <code>0</code>. <code>NULL</code> is allowed in every column that is not <code>NOT NULL</code>.</li>
+      <li>Type names from other databases (<code>VARCHAR</code>, <code>INTEGER</code>, <code>TIMESTAMP</code> ...) give an error that says which type to use.</li>
+      <li>An <code>INT</code> is converted to <code>REAL</code> in a <code>REAL</code> column, and the text of a date to a <code>DATE</code> in a <code>DATE</code> column. Every other mismatch is an error.</li>
+      <li><strong>Dates.</strong> <code>'2026-01-01T23:20:01Z'</code> is the moment itself, and the seconds are optional. Up to six decimals of a second are kept (<code>'...01.5Z'</code>). An offset is converted to UTC, so <code>'2026-01-02T00:20:01+01:00'</code> is the same moment. A date alone, <code>'2026-01-01'</code>, is midnight UTC. A time without its zone is refused, because it does not say which moment is meant. Dates are compared and sorted by moment. There is no arithmetic on dates, and no <code>LIKE</code>.</li>
+      <li><strong>What is left out is the whole period.</strong> <code>'2026'</code>, <code>'2026-07'</code>, <code>'2026-07-15'</code> and <code>'2026-07-15T10:30Z'</code> (no seconds) are a year, a month, a day and a minute. When a value is <em>stored</em>, it is the first moment: <code>'2026-07-15'</code> becomes <code>2026-07-15T00:00:00Z</code> (which is written as the day, <code>2026-07-15</code>). When it is <em>searched for</em> in a <code>WHERE</code>, it is the whole period: <code>WHERE at = '2026-07-15'</code> finds every row of that day, <code>at &gt; '2026-07-15'</code> the rows after the day, and <code>at &lt;= '2026-07-15'</code> up to and including it. With the seconds (<code>'2026-07-15T10:30:00Z'</code>) it is one exact moment. Only a text that is written in the statement is a period: two columns are compared exactly. An index is used for a period (as a range, so it is fast), and <code>EXPLAIN</code> shows the limits.</li>
+      <li>Names of databases, tables, indexes and columns use <code>a-z</code>, <code>0-9</code> and <code>_</code>, do not start with a digit, are at most 64 characters, and are stored in lowercase.</li>
+      <li>Strings are in single quotes (<code>'it''s'</code>). <code>--</code> starts a comment that runs to the end of the line.</li>
+    </ul>
+  </section>
+
+  <section id="ddl">
+    <h2>Databases, tables, indexes</h2>
+    <p class="sum">DDL. In a server only the administrator may change the structure.</p>
+<pre class="syn">CREATE DATABASE [IF NOT EXISTS] name;
+CREATE DATABASE name FROM DEMO [WITHOUT DATA];   -- the demo database built into the program, with its rows
+                                                 -- (sunset --demo on the command line makes 'demo';
+                                                 -- help demo says how, and what it has)
+DROP DATABASE [IF EXISTS] name;        -- removes the whole database
+ALTER DATABASE name RENAME TO new;      -- the directory gets the new name; the selected database stays selected
+USE name;                              -- choose the database
+UNUSE;                                 -- leave it again
+
+CREATE TABLE [IF NOT EXISTS] table (
+    column type [NOT NULL] [PRIMARY KEY],
+    ...,
+    [PRIMARY KEY (column [, ...])]
+);
+CREATE SHARED TABLE table (...);       -- base data for the contexts
+ALTER TABLE table SET SHARED;          -- an ordinary table becomes shared (and SET NOT SHARED back)
+DROP TABLE [IF EXISTS] table;
+
+CREATE [UNIQUE] INDEX [IF NOT EXISTS] index ON table (column [, ...]);
+DROP INDEX [IF EXISTS] index;
+ALTER INDEX index RENAME TO new;           -- not the index of a primary key (pk_table)</pre>
+    <h3>Changing a table</h3>
+<pre class="syn">ALTER TABLE t ADD [COLUMN] c type [NOT NULL] [FIRST | AFTER d];
+ALTER TABLE t DROP COLUMN c;
+ALTER TABLE t MOVE COLUMN c FIRST;     -- or AFTER d: change the order of the columns
+ALTER TABLE t RENAME COLUMN c TO d;
+ALTER TABLE t RENAME TO u;
+ALTER TABLE t ADD PRIMARY KEY (a [, ...]);
+ALTER TABLE t DROP PRIMARY KEY;
+ALTER TABLE t ALTER [COLUMN] c SET NOT NULL;      -- or DROP NOT NULL</pre>
+    <ul>
+      <li>A <strong>primary key</strong> makes its columns <code>NOT NULL</code> and builds a unique index named <code>pk_table</code>. It can have up to eight columns: the combination is unique.</li>
+      <li>An <strong>index</strong> covers one to eight columns, sorted by the first, then the second, and so on. <code>CREATE UNIQUE INDEX</code> fails if there are duplicates, and later changes are checked. A unique index and a primary key cannot have <code>NULL</code> in their columns.</li>
+      <li><code>ADD COLUMN</code> puts the column last (or <code>FIRST</code>, or <code>AFTER</code> another column), with <code>NULL</code> in the old rows. <code>MOVE COLUMN</code> changes the order of the columns, which is the order of <code>SELECT *</code> and of an <code>INSERT</code> without a column list: a script that relies on the order changes meaning, one with a column list does not. Keys, indexes and foreign keys follow their columns. <code>NOT NULL</code> is only allowed while the table is empty, because there are no default values. To add a required column to a table with rows: add it, fill it, then <code>ALTER COLUMN c SET NOT NULL</code>.</li>
+      <li><code>DROP COLUMN</code> is refused for the primary key, the only column and a column with an index (drop the index first). Adding, dropping or moving a column writes the table again, so it takes time in proportion to its size. The other changes are instant.</li>
+    </ul>
+    <h3>Looking around</h3>
+<pre class="syn">SHOW DATABASES;
+SHOW TABLES;        -- with row counts, and whether a table is shared
+SHOW INDEXES;       -- table, columns and whether it is unique
+SHOW FOREIGN KEYS;  -- foreign keys: columns, what they refer to, ON DELETE
+DESCRIBE table;     -- columns, type, NULL allowed, primary key</pre>
+  </section>
+
+  <section id="dml">
+    <h2>Rows</h2>
+    <p class="sum">DML. Every statement is all or nothing: if one row breaks a rule, nothing changes.</p>
+<pre class="syn">INSERT INTO table [(col, ...)] VALUES (expr, ...) [, (expr, ...)]...;
+INSERT INTO table [(col, ...)] SELECT ...;
+
+SELECT [DISTINCT] * | alias.* | expr [AS alias] [, ...]
+    [FROM table [alias] | (SELECT ...) alias
+        [INNER | LEFT | RIGHT | FULL JOIN table [alias] ON condition]...
+        [CROSS JOIN table [alias]]...]
+    [WHERE condition]
+    [GROUP BY expr [, ...]]
+    [HAVING condition]
+    [ORDER BY expr [ASC | DESC] [, ...]]
+    [LIMIT n [OFFSET m]];
+SELECT ... UNION [ALL] | INTERSECT | EXCEPT SELECT ... [ORDER BY ...] [LIMIT n];
+
+UPDATE table [alias] SET col = expr [, col = expr]... [WHERE condition];
+DELETE FROM table [alias] [WHERE condition];
+
+EXPLAIN SELECT ...;   -- the plan, not the rows
+SHUTDOWN;             -- stop the database (a server needs --allow-shutdown)</pre>
+    <ul>
+      <li><code>INSERT</code> names the columns it fills; the others get <code>NULL</code>. <code>INSERT ... SELECT</code> runs the <code>SELECT</code> completely first, so a table can be copied into itself. The result is <code>INSERT n</code>.</li>
+      <li><code>UPDATE</code> computes every <code>SET</code> from the old values of the row, and checks unique indexes for all rows together, so <code>UPDATE t SET id = id + 1</code> works. The result is <code>UPDATE n</code>.</li>
+      <li><code>DELETE</code> without <code>WHERE</code> deletes every row. The result is <code>DELETE n</code>.</li>
+      <li><code>SELECT</code> without <code>ORDER BY</code> gives the rows in the order they were inserted. <code>NULL</code> sorts first when ascending and last when descending. <code>SELECT 1 + 2;</code> needs no table.</li>
+      <li>Aggregates: <code>COUNT(*)</code>, <code>COUNT(x)</code>, <code>COUNT(DISTINCT x)</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code>, <code>MAX</code>. They leave out <code>NULL</code> (not <code>COUNT(*)</code>). Without <code>GROUP BY</code> all the rows are one group. With it, every other column of the list is in the <code>GROUP BY</code>, <code>HAVING</code> is a condition on the groups, and the groups come in the order of their values unless there is an <code>ORDER BY</code>. <code>SELECT DISTINCT</code> gives each row once, in the order of its values.</li>
+      <li>Joins: <code>INNER JOIN</code>, <code>LEFT JOIN</code>, <code>RIGHT JOIN</code>, <code>FULL JOIN</code> (with <code>ON</code>) and <code>CROSS JOIN</code>, at most 8 tables. A column is <code>o.id</code>, or <code>id</code> when only one table has it. Two rows are joined only when their contexts fit, as a foreign key finds its parent: order 1 of one context never meets customer 1 of another. <code>EXPLAIN</code> shows how each table is joined: by an index, a hash or every pair.</li>
+      <li>Sub-queries: <code>(SELECT ...)</code> as a value (one column, at most one row; no row is <code>NULL</code>), <code>x [NOT] IN (SELECT ...)</code> and <code>[NOT] EXISTS (SELECT ...)</code>, in the select list, <code>WHERE</code>, <code>HAVING</code>, <code>ON</code>, <code>ORDER BY</code>, <code>SET</code> and <code>VALUES</code>. A sub-query can use the row of the statement around it, and then a column of that statement is written with its table or alias: <code>WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id)</code>. A plain name is always a column of the sub-query's own tables, and a table with an alias is named by its alias (in a sub-query that reads <code>orders o</code>, <code>orders.id</code> is a column of the statement around it). When the outer row is only in equalities like that one, the sub-query is read once into a hash and each row looks its values up (a semi-join): at once when no index finds its rows, else when that reads less; <code>EXPLAIN</code> says which. A value sub-query of that shape, such as <code>(SELECT COUNT(*) FROM order_line l WHERE l.order_id = o.id)</code>, is run once grouped by the key in the same way (a key with no rows gets <code>COUNT</code> 0, <code>SUM</code> <code>NULL</code>), or into a hash when it has no aggregate. Watch out for <code>NOT IN</code>: one <code>NULL</code> among the values makes it never true, as in every SQL database; <code>NOT EXISTS</code> is the safe way. In a database with contexts a sub-query sees, for a row, the rows that a join would join with it.</li>
+      <li><code>(SELECT ...) AS t</code> after <code>FROM</code> or <code>JOIN</code> is a table made of a <code>SELECT</code>; it needs a name. <code>UNION</code> gives the rows of two <code>SELECT</code>s each once, <code>UNION ALL</code> all of them, <code>INTERSECT</code> those in both and <code>EXCEPT</code> those of the first that are not in the second. The <code>SELECT</code>s have the same number of columns, the names are those of the first, <code>INTERSECT</code> is done first, and <code>ORDER BY</code> and <code>LIMIT</code> at the end are for the whole answer (a part with its own is written in parentheses).</li>
+      <li><code>EXPLAIN</code> says whether an index is used, for example <code>Index scan on products using idx_price (price &gt;= 4)</code>.</li>
+    </ul>
+<pre class="term"><span class="p">sunset(shop)&gt;</span> <b>SELECT name, price * 2 AS doubled FROM products WHERE price &gt; 3 ORDER BY price DESC;</b>
+
+ name   | doubled
+--------+---------
+ Cherry |    12.5
+ Apple  |     9.0
+(2 rows)</pre>
+  </section>
+
+  <section id="expr">
+    <h2>Expressions</h2>
+    <p class="sum">Used in <code>WHERE</code>, <code>SET</code>, <code>ORDER BY</code> and the select list.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Binds</th><th>Operators</th></tr></thead>
+      <tbody>
+        <tr><td>loosest</td><td><code>OR</code></td></tr>
+        <tr><td></td><td><code>AND</code></td></tr>
+        <tr><td></td><td><code>NOT</code></td></tr>
+        <tr><td></td><td><code>=</code> <code>&lt;&gt;</code> (or <code>!=</code>) <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> <code>IS [NOT] NULL</code> <code>[NOT] LIKE</code> <code>[NOT] IN (...)</code></td></tr>
+        <tr><td></td><td><code>+</code> <code>-</code> <code>||</code></td></tr>
+        <tr><td></td><td><code>*</code> <code>/</code> <code>%</code></td></tr>
+        <tr><td>tightest</td><td>unary <code>-</code> and <code>+</code></td></tr>
+      </tbody>
+    </table></div>
+    <ul>
+      <li><code>INT</code> with <code>INT</code> gives <code>INT</code> (<code>7 / 2</code> is <code>3</code>). Mixed with <code>REAL</code> it gives <code>REAL</code>. <code>%</code> needs integers. Division by zero and overflow are errors.</li>
+      <li>Numbers compare with numbers and text with text. Text against a number is an error. Comparisons cannot be chained.</li>
+      <li><code>NULL</code> in arithmetic or a comparison gives <code>NULL</code>, so <code>x = NULL</code> is never true: use <code>x IS NULL</code>. <code>NULL AND 0</code> is <code>0</code> and <code>NULL OR 1</code> is <code>1</code>.</li>
+      <li><code>WHERE</code> lets through only the rows where the condition is true. A <code>NULL</code> counts as false.</li>
+      <li><code>LIKE</code>: <code>%</code> is any sequence, <code>_</code> is one character. Case sensitive, no <code>ESCAPE</code>.</li>
+      <li><code>x IN (1, 5, 9)</code> is true if <code>x</code> equals one of them (as <code>=</code> compares), <code>NOT IN</code> the opposite. With <code>NULL</code> in the list, <code>NOT IN</code> is never true. At most 10 000 values; <code>IN (SELECT ...)</code> is a sub-query. On the first column of an index each value is looked up.</li>
+      <li><code>?</code> is a value that is given apart from the SQL. It is for programs that use the engine, and an error in the shell.</li>
+    </ul>
+  </section>
+
+  <section id="functions">
+    <h2>Functions</h2>
+    <p class="sum">Functions of a value, written with parentheses, wherever a value can be. <code>NULL</code> in gives <code>NULL</code> out (but for <code>COALESCE</code>, <code>NULLIF</code>, <code>CONCAT</code> and <code>CASE</code>). Text is counted in characters, from 1.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Function</th><th>Gives</th></tr></thead>
+      <tbody>
+        <tr><td><code>LENGTH(s)</code>, <code>UPPER(s)</code>, <code>LOWER(s)</code></td><td>the number of characters; the text in capitals or small letters (å, é and other letters too)</td></tr>
+        <tr><td><code>TRIM(s)</code>, <code>LTRIM(s)</code>, <code>RTRIM(s)</code></td><td>the text without the blanks at both ends, at the start, at the end</td></tr>
+        <tr><td><code>SUBSTR(s, start [, n])</code></td><td>the part from character <code>start</code> (a negative one counts from the end): <code>SUBSTR(state, 1, 1)</code> is <code>'P'</code></td></tr>
+        <tr><td><code>REPLACE(s, a, b)</code>, <code>INSTR(s, part)</code></td><td>every <code>a</code> replaced by <code>b</code>; the position of <code>part</code> (0 when it is not there)</td></tr>
+        <tr><td><code>LPAD(s, n [, fill])</code>, <code>RPAD(...)</code></td><td>the text made <code>n</code> characters long: <code>LPAD('7', 3, '0')</code> is <code>'007'</code></td></tr>
+        <tr><td><code>CONCAT(a, b, ...)</code>, <code>a || b</code></td><td>the texts after each other (<code>CONCAT</code> leaves a <code>NULL</code> out, <code>||</code> gives <code>NULL</code>)</td></tr>
+        <tr><td><code>ROUND(x [, n])</code>, <code>TRUNC(x [, n])</code></td><td><code>x</code> rounded (halves away from zero) or cut to <code>n</code> decimals: <code>ROUND(123.432344, 2)</code> is 123.43; a negative <code>n</code> rounds to tens</td></tr>
+        <tr><td><code>FLOOR</code>, <code>CEIL</code>, <code>ABS</code>, <code>SIGN</code>, <code>POWER(x, y)</code>, <code>SQRT</code></td><td>the whole number below, above; without the sign; -1, 0 or 1; a power; a square root</td></tr>
+        <tr><td><code>TRUNC(d)</code>, <code>TRUNC(d, unit)</code></td><td>the day of a date, or the start of its <code>'year'</code>, <code>'quarter'</code>, <code>'month'</code>, <code>'week'</code> (Monday), <code>'hour'</code> or <code>'minute'</code>: <code>TRUNC(created)</code> is 2026-11-24</td></tr>
+        <tr><td><code>YEAR</code>, <code>QUARTER</code>, <code>MONTH</code>, <code>DAY</code>, <code>WEEK</code>, <code>WEEKDAY</code>, <code>HOUR</code>, <code>MINUTE</code></td><td>a part of a date as an <code>INT</code> (the ISO week; Monday is weekday 1)</td></tr>
+        <tr><td><code>COALESCE(a, b, ...)</code>, <code>NULLIF(a, b)</code></td><td>the first that is not <code>NULL</code>; <code>NULL</code> when <code>a = b</code>, else <code>a</code></td></tr>
+        <tr><td><code>GREATEST(...)</code>, <code>LEAST(...)</code></td><td>the largest, the smallest</td></tr>
+        <tr><td><code>CASE WHEN c THEN v ... [ELSE e] END</code>, <code>CASE x WHEN a THEN v ... END</code></td><td>the value of the first condition that is true (or the first <code>a</code> equal to <code>x</code>), else <code>e</code> or <code>NULL</code></td></tr>
+        <tr><td><code>CAST(x AS INT | REAL | TEXT | DATE)</code></td><td>the value in that type: <code>CAST('42' AS INT)</code> is 42</td></tr>
+      </tbody>
+    </table></div>
+    <ul>
+      <li>A date at exactly 00:00:00 is written as the day only: <code>2026-11-24</code>. It is the same value as <code>2026-11-24T00:00:00Z</code>.</li>
+      <li>In a <code>WHERE</code>, <code>created = '2026-11-24'</code> already finds the whole day, with an index; <code>TRUNC(created)</code> is for the select list and <code>GROUP BY</code>.</li>
+    </ul>
+<pre class="term"><span class="p">sunset(shop)&gt;</span> <b>SELECT TRUNC(created) AS day, COUNT(*) AS orders, ROUND(SUM(total), 2) AS total FROM orders GROUP BY day;</b></pre>
+  </section>
+
+  <section id="values">
+    <h2>Values and DEFAULT</h2>
+    <p class="sum">Sunset can make some values by itself, and a column can have one as its default.</p>
+    <h3>Dates and intervals</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Expression</th><th>Is</th></tr></thead>
+      <tbody>
+        <tr><td><code>at + 10</code></td><td>ten days later. The number is days, and can be a <code>REAL</code> (<code>at + 0.5</code> is twelve hours).</td></tr>
+        <tr><td><code>at - 10</code></td><td>ten days earlier.</td></tr>
+        <tr><td><code>later - at</code></td><td>the number of days between two dates, as a <code>REAL</code>.</td></tr>
+        <tr><td><code>at + INTERVAL '1 month 3 days'</code></td><td>an interval added to a date. <code>at - INTERVAL '2 hours'</code> takes it away.</td></tr>
+      </tbody>
+    </table></div>
+    <p>An interval is a list of numbers with units: <code>'10 days'</code>, <code>'2 hours 30 minutes'</code>, <code>'1 year 2 months'</code>, <code>'-3 days'</code>. The units are year, month, week, day, hour, minute, second, millisecond and microsecond. Months are calendar months: 31 January plus one month is 28 (or 29) February.</p>
+    <h3>The values that sunset makes</h3>
+    <p>Use them in any expression (<code>UPDATE t SET changed = NOW</code>, <code>WHERE created &gt;= TODAY - 7</code>) and as a <code>DEFAULT</code>. A bare word is a column first, so a table with a column called <code>user</code> keeps it; <code>USER()</code> with the parentheses is always the value.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Group</th><th>Values</th></tr></thead>
+      <tbody>
+        <tr><td>time</td><td><code>NOW</code> (one moment in a statement), <code>TODAY</code>, <code>YESTERDAY</code>, <code>TOMORROW</code>, <code>EPOCH</code>, <code>START_OF_WEEK</code>, <code>NEXT_WEEK</code>, <code>START_OF_MONTH</code>, <code>END_OF_MONTH</code>, <code>START_OF_YEAR</code> (all <code>DATE</code>), <code>CURRENT_YEAR</code>, <code>CURRENT_QUARTER</code>, <code>CURRENT_MONTH</code>, <code>CURRENT_DAY</code>, <code>UNIX_TIME</code> (<code>INT</code>)</td></tr>
+        <tr><td>ids</td><td><code>GUID</code>, <code>UUID_V7</code> (sorts by time), <code>ULID</code>, <code>SHORT_ID</code>, <code>TOKEN</code>, <code>RANDOM_TEXT(n)</code>, <code>SNOWFLAKE</code> (an <code>INT</code> that grows), <code>IDENTITY</code>, <code>SEQUENCE</code> (counters) and <code>VERSION</code></td></tr>
+        <tr><td>numbers and text</td><td><code>RANDOM</code>, <code>RANDOM_INT</code>, <code>RANDOM_INT(max)</code>, <code>RANDOM_INT(min, max)</code>, <code>ZERO</code>, <code>ONE</code>, <code>EMPTY</code>, <code>BLANK</code>, <code>COPY(column)</code></td></tr>
+        <tr><td>who and where</td><td><code>HOSTNAME</code>, <code>DATABASE</code>, <code>CONTEXT</code>, <code>CLIENT_IP</code>, <code>CLIENT_ID</code>, <code>TOKEN_ID</code>, <code>USER</code>, <code>SESSION_ID</code>, <code>SERVER_VERSION</code></td></tr>
+      </tbody>
+    </table></div>
+    <h3>ON UPDATE</h3>
+    <p>A rule for <code>UPDATE</code>: what the column gets when an <code>UPDATE</code> changes the row and does not set the column itself. It is an expression of the values and of the columns of the row <em>as it was</em>.</p>
+<pre class="syn">CREATE TABLE task (
+    id         INT PRIMARY KEY DEFAULT IDENTITY,
+    title      TEXT NOT NULL,
+    version    INT NOT NULL DEFAULT VERSION ON UPDATE VERSION,  -- 1, then 2, 3 ...
+    updated    DATE DEFAULT NOW ON UPDATE NOW,
+    updated_by TEXT DEFAULT USER ON UPDATE USER,
+    edits      INT DEFAULT 0 ON UPDATE edits + 1
+);
+ALTER TABLE task ALTER COLUMN updated SET ON UPDATE NOW;       -- or DROP ON UPDATE
+UPDATE task SET title = 'new' WHERE id = 1 AND version = 3;    -- 0 rows if someone got there first</pre>
+    <ul>
+      <li><code>VERSION</code> as the whole rule is the column plus one. It is how you tell that a row has changed since you read it. A table with a column called <code>version</code> writes <code>version + 1</code> for the column.</li>
+      <li>The rules run only when the <code>UPDATE</code> gives the row a value that it did not have. A column that the statement sets is left as it is.</li>
+      <li><code>INSERT</code> and <code>MOVE</code> do not run the rules. A column that a rule uses cannot be renamed or dropped.</li>
+    </ul>
+    <h3>DEFAULT</h3>
+    <p>A default is what a column gets when <code>INSERT</code> leaves it out. It is worked out for each row, and checked against the column when it is made.</p>
+<pre class="syn">CREATE TABLE task (
+    id      INT PRIMARY KEY DEFAULT IDENTITY,        -- 1, 2, 3 ...
+    uid     CHAR(36) DEFAULT UUID_V7,
+    title   TEXT NOT NULL,
+    status  TEXT DEFAULT 'PLANNED',                  -- a fixed word
+    created DATE DEFAULT NOW,
+    due     DATE DEFAULT TODAY + INTERVAL '14 days',
+    alias   TEXT DEFAULT COPY(title)
+);
+INSERT INTO task (title) VALUES ('write the help');  -- the others get their defaults
+INSERT INTO task VALUES (DEFAULT, DEFAULT, 'x', 'DONE', DEFAULT, DEFAULT, DEFAULT);
+UPDATE task SET status = DEFAULT, changed = NOW WHERE id = 1;
+ALTER TABLE task ALTER COLUMN status SET DEFAULT 'NEW';   -- or DROP DEFAULT</pre>
+    <ul>
+      <li>A default is used by <code>INSERT</code>. A column that is named gets what is given, also <code>NULL</code>. <code>UPDATE</code> uses an <code>ON UPDATE</code> rule (below), or what you write: <code>updated = NOW</code>.</li>
+      <li><code>IDENTITY</code> is one counter for the table (one column), and <code>SEQUENCE</code> is one in each context. Both need an <code>INT</code> column. A number written by hand moves the counter on past it.</li>
+      <li><code>ALTER TABLE ... ADD COLUMN c type DEFAULT value</code> gives the rows that are there the default too, so the column can be <code>NOT NULL</code> at once.</li>
+      <li><code>DESCRIBE</code> shows the default of each column. Sunset Studio has a Default field in the designer and in the structure of a table.</li>
+    </ul>
+  </section>
+
+  <section id="lists">
+    <h2>Lookup lists</h2>
+    <p class="sum">A named list of values (<code>PLANNED</code>, <code>OPEN</code>, <code>CLOSED</code>) that a column points to. The column can then only hold a value of the list.</p>
+<pre class="syn">CREATE SHARED LIST status ORDER BY POSITION VALUES ('PLANNED', 'OPEN', 'CLOSED');   -- base data
+CREATE SHARED LIST terms ALLOW BLANK VALUES ('10 DAYS', '20 DAYS', '30 DAYS');
+CREATE SHARED LIST vat TYPE INT VALUES (25, 12, 6); -- numbers: TYPE INT or TYPE REAL
+CREATE LIST share TYPE REAL VALUES (0.25, 0.12);    -- an ordinary list: values for one context each
+
+CREATE TABLE job (
+    id    INT PRIMARY KEY,
+    state CHAR(20) NOT NULL IN LIST status DEFAULT 'PLANNED',
+    pay   CHAR(10) IN LIST terms,
+    tax   INT NOT NULL IN LIST vat DEFAULT 25
+);
+INSERT INTO job (id, state) VALUES (2, 'DONE');     -- error: 'DONE' is not a value of the list
+ALTER TABLE job ALTER COLUMN pay SET LIST terms;    -- or DROP LIST; never refused because of the rows
+
+ALTER LIST status ADD 'ON HOLD', 'URGENT' AT 1;     -- in front of the value at position 1
+ALTER LIST status REMOVE 'ON HOLD';
+ALTER LIST status MOVE 'URGENT' TO 3;
+ALTER LIST status SET ORDER BY VALUE;               -- or POSITION
+ALTER LIST terms SET NO BLANK;                      -- or SET ALLOW BLANK
+ALTER LIST terms SET NOT SHARED;                    -- or SET SHARED
+ALTER LIST terms RENAME TO conditions;              -- the columns that use it follow
+SHOW LISTS;   DROP LIST status;
+SELECT * FROM status;                             -- the values as a table (value, position): WHERE, ORDER BY and COUNT(*) work
+SELECT * FROM status IN CONTEXT acme;             -- the administrator: what a row in that context can hold (ALL: the global ones)
+CHECK LISTS;                                      -- the rows whose context does not see their value
+CREATE VIEW open_orders AS SELECT id, qty * price AS amount FROM orders WHERE status = 'OPEN';
+ALTER VIEW open_orders AS SELECT ...;   ALTER VIEW open_orders RENAME TO w;   DROP VIEW w;
+SHOW VIEWS;   DESCRIBE open_orders;   SELECT * FROM open_orders WHERE amount > 100;   -- a view is a SELECT with a name
+UPDATE open_orders SET customer = 'ACME' WHERE id = 7;   -- a view of one table can be written: its WHERE is added
+CREATE VIEW open_only AS SELECT id, customer, status FROM orders WHERE status = 'OPEN' WITH CHECK OPTION;   -- rows stay in the view</pre>
+    <ul>
+      <li><strong>Shared and ordinary lists</strong>, declared like tables. A <em>shared</em> list holds base data: a value is held from the context where it is written and in the contexts below it (the administrator in <code>ALL</code> writes global values, which every context holds). An <em>ordinary</em> list has values for one context each: a row holds only the values of its own context, and the same text can be a value in two contexts. <code>CREATE LIST</code> without <code>SHARED</code> is an ordinary list (it used to make what is now <code>CREATE SHARED LIST</code>; the lists that a database has are read as shared). A shared table needs shared lists, as it cannot refer to an ordinary table. <code>ALTER LIST l SET SHARED</code> / <code>SET NOT SHARED</code> changes the kind, and <code>SHOW LISTS</code> has a column <code>shared</code>. A list that is made in a context has its values there, so a global row cannot hold them: make a list for everyone from <code>ALL</code>.</li>
+      <li>The settings are made with the list. <code>ORDER BY VALUE</code> (the default) sorts the values: text with letters without regard to case and a number as a number (<code>5 days</code>, <code>10 DAYS</code>), numbers by size (6, 12, 25). <code>ORDER BY POSITION</code> keeps the order that you put them in. <code>ALLOW BLANK</code> (lists of text) makes the empty text <code>''</code> a value: it is always there, and shown first.</li>
+      <li>A value is any text of up to 255 bytes without control characters: capital and small letters, digits, spaces and other characters. It is compared exactly, so <code>open</code> is not <code>OPEN</code>. <code>NULL</code> is for <code>NOT NULL</code> to decide.</li>
+      <li>A list has a type, set when it is made: text (the default), <code>INT</code> or <code>REAL</code>. A column uses a list of its own type: <code>CHAR(n)</code> a list of text, <code>INT</code> a list of <code>INT</code>. A <code>TEXT</code> column, which has no length, cannot use a list. The value is checked at <code>INSERT</code>, <code>UPDATE</code> and <code>MOVE</code>. A value that rows use cannot be removed, and a list that a column uses cannot be dropped.</li>
+      <li>Values have a context like the rows of a shared table: a value that a session adds is seen from its context and below, and one that the administrator adds in <code>ALL</code> is seen everywhere. So a list can be shared by all contexts or have values for one only. A session changes only the values of its own context. A value is unique within a system.</li>
+      <li>The administrator makes and drops lists and gives columns a list; a session that may write adds, removes and moves the values of its context. Sunset Studio shows the lists as chips and has a List field in the designer and in the structure of a table. <em>+ New list</em> makes a list (name, type, order, the blank and its values), and the cog of a list opens its values and settings: add a value (at a position), remove one, move one up or down in a list that keeps the order that you give, change the order or the blank, or drop the list. The settings and <em>+ New list</em> are for the administrator; a session that may write changes the values of its own context.</li>
+    </ul>
+    <div class="note"><b>Read more</b>Every rule is in the README (Lookup lists) and in <a href="contexts.md">contexts.md</a>, section 8.1.</div>
+  </section>
+
+  <section id="fks">
+    <h2>Foreign keys</h2>
+    <p class="sum">Columns that hold the key of a row of another table, so an order cannot belong to a customer that does not exist. Deleting the row that is referred to takes the rows that refer to it too.</p>
+<pre class="syn">CREATE TABLE customer (id INT PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE ord (
+    id   INT PRIMARY KEY,
+    cust INT NOT NULL REFERENCES customer,              -- the primary key of customer
+    note TEXT
+);
+CREATE TABLE line (
+    id  INT PRIMARY KEY,
+    ord INT REFERENCES ord (id) ON DELETE CASCADE,      -- or RESTRICT
+    qty INT
+);
+CREATE TABLE stock (id INT PRIMARY KEY, pa INT, pb INT,
+    FOREIGN KEY (pa, pb) REFERENCES part (a, b));       -- a key of several columns
+ALTER TABLE ord ADD FOREIGN KEY (cust) REFERENCES customer;
+ALTER TABLE ord DROP FOREIGN KEY (cust);
+SHOW FOREIGN KEYS;
+
+INSERT INTO ord VALUES (1, 99, 'x');   -- error: no row of 'customer' has the key id = 99
+DELETE FROM customer WHERE id = 1;     -- DELETE 1 (cascade: ord 3, line 12)</pre>
+    <ul>
+      <li>A foreign key refers to the primary key of the other table, or to the columns of a unique index. The types must be the same. A row that has <code>NULL</code> in the columns refers to nothing. A table can refer to itself (<code>boss INT REFERENCES emp</code>).</li>
+      <li>It is checked at <code>INSERT</code>, at <code>UPDATE</code> when the columns change, at <code>MOVE</code>, and when a foreign key is added (the rows that exist are checked).</li>
+      <li><code>DELETE</code> of a row that is referred to deletes the rows that refer to it, and the rows that refer to those, in all the tables (<code>ON DELETE CASCADE</code>, the default). The answer says what it took. With <code>ON DELETE RESTRICT</code> the <code>DELETE</code> is refused while a row refers to it.</li>
+      <li>The key of a row that is referred to cannot change. A table, a column or a key that a foreign key needs cannot be dropped: drop the foreign key first.</li>
+      <li>The columns of a foreign key get an index, so that the rows that refer to a row are found fast.</li>
+      <li>Sunset Studio shows what a column refers to as a drop-down in the structure of the table (the tables, and what a delete does). Changing it drops the foreign key of the column and makes the new one; if the new one is refused (a row would lose its parent) the old one is made again. A foreign key on several columns is shown there and managed under <em>Foreign keys</em>.</li>
+      <li>Contexts: a row refers to the row of the same context (customer 1 of <code>acme</code> and of <code>globex</code> are two rows), and a cascade stays in the context. A row can refer to a row of a shared table that its context sees. A foreign key to a shared table never cascades: the <code>DELETE</code> is refused while a row refers to it. A shared table cannot refer to an ordinary one. <code>MOVE</code> needs the parent in the target context.</li>
+    </ul>
+    <div class="note"><b>Read more</b>Every rule is in the README (Foreign keys) and in <a href="contexts.md">contexts.md</a>, section 8.2.</div>
+  </section>
+
+  <section id="locks">
+    <h2>Locks</h2>
+    <p class="sum">For clients of a server. A session locks cells, a cell being one column of one row: one, several of a row, a whole row, or a column in many rows. Others cannot write a locked cell, but the cells that are not locked stay free.</p>
+<pre class="syn">LOCK product (price) WHERE id = 1;            -- lock the cell, and see its values
+UPDATE product SET price = 9 WHERE id = 1;    -- write it; the lock ends
+LOCK product (price, currency) WHERE id = 1;  -- two cells of the row in one go (all or none)
+UPDATE product SET price = 9, currency = 'EUR' WHERE id = 1;   -- both written: both locks end
+LOCK product WHERE id = 1;                    -- the whole row: every column of it
+LOCK product (price) WHERE price > 100;       -- one column in every row that the WHERE finds
+UNLOCK product WHERE id = 1;                  -- let go without writing (the whole row)
+UNLOCK product (currency) WHERE id = 1;       -- let go of one cell
+UNLOCK;                                       -- let go of everything
+SHOW LOCKS [table];                           -- who holds what, and for how long</pre>
+    <ul>
+      <li>A <code>LOCK</code> of several cells is all or nothing: if one of them is locked by someone else, none is locked, and the statement waits (or says who holds it). An <code>UPDATE</code> lets go of the cells that it writes; a cell of the row that it does not write stays locked until <code>UNLOCK</code>.</li>
+      <li>In Sunset Studio, a click on a cell locks it; in edit mode, <em>Edit row</em> locks the whole row, and <em>Save row</em> writes the cells that were changed and lets go of the row.</li>
+      <li>A statement that needs a locked cell waits, and the client can give up the wait (<em>Cancel wait</em> in Sunset Studio, Ctrl-C in the shell). The server's lock timeout answers with <code>lock_timeout</code> and says who holds the cell.</li>
+      <li><code>DELETE</code> and <code>DROP TABLE</code> wait for the locks in their rows and tables.</li>
+      <li>A lock held for more than five minutes is taken back when someone else wants the cell, and the session that lost it hears <code>lock_lost</code>.</li>
+      <li>The interactive shell on a data directory has no session, so <code>LOCK</code> gives an error there. The details are in <a href="remote.md">remote.md</a>.</li>
+    </ul>
+  </section>
+
+  <section id="contexts">
+    <h2>Contexts</h2>
+    <p class="sum">One database, kept apart for several parties. The engine does the separation, so a statement that forgets a <code>WHERE</code> leaks nothing.</p>
+    <p>A context is a path of one to three names, a system, a domain and a namespace: <code>acme/sales/web</code>. A session is in one context and sees the rows there and in the contexts below it, never the parallel ones. <code>INSERT</code> puts a row in the context of the session. A primary key is unique within a context, so two companies can both have customer 1.</p>
+<pre class="syn">CREATE CONTEXT acme/sales;               -- the administrator makes them
+RENAME CONTEXT acme/sales TO trade;      -- only the last name changes
+DROP CONTEXT acme/trade;                 -- refused while it has rows or contexts below it
+SHOW CONTEXTS;   SHOW CONTEXT;
+
+SET CONTEXT acme/sales;                  -- go to a context
+SET CONTEXT ALL;                         -- the administrator: every row
+SET CONTEXT;                             -- back to the first context
+SELECT *, ROW_CONTEXT FROM cart;         -- the administrator: the context of each row (empty: ALL)
+SELECT id FROM cart WHERE ROW_CONTEXT = 'acme';
+MOVE item WHERE id = 7 TO acme/hr;       -- give rows another context
+CREATE SHARED TABLE country (code CHAR(2) PRIMARY KEY, name TEXT NOT NULL);</pre>
+    <ul>
+      <li>Names use lowercase letters, digits, <code>_</code> and <code>-</code>. A name with <code>-</code> or a leading digit is written as a string: <code>CREATE CONTEXT 'acme/2024-q1';</code>.</li>
+      <li>A <strong>shared table</strong> is the reverse: a session sees the rows of its own context and of the contexts above it, but changes only the rows of its own. Good for countries, units and tax rates.</li>
+      <li>A client with a context token can go only to the contexts that its grants cover, and write only where a grant says <code>write</code>. A session cannot change its context while it holds locks.</li>
+    </ul>
+    <div class="note"><b>Read more</b>The design and every rule are in <a href="contexts.md">contexts.md</a>.</div>
+  </section>
+
+  <section id="server">
+    <h2>Server and clients</h2>
+    <p class="sum">The same program is the server. Every request needs a token, and a connection beyond this computer needs TLS.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>sunset serve</code></td><td>Serves the data directory over HTTP and JSON, with Sunset Studio at <code>/</code>. <code>sunset serve --help</code> lists the options. The settings can be in <code>server.conf</code> in the data directory (<code>--init-config</code> makes it, <code>--show-config</code> shows what is in force); a flag wins over the file for that run. From the prompt: <code>SHOW SERVER SETTINGS;</code> and <code>SET SERVER 'max-connections' = 128;</code> (administrator): a limit is changed at once and saved in the file, the rest wait for a restart. <code>SHOW MEMORY;</code> (administrator) shows the memory that the process holds, and what the rows and indexes take.</td></tr>
+        <tr><td><code>sunset token</code></td><td>Shows the token of the administrator. <code>token create</code>, <code>list</code> and <code>revoke</code> manage tokens that reach only some contexts (<code>sunset token --help</code>).</td></tr>
+        <tr><td><code>sunset cert init</code></td><td>Makes the certificate of the server. <code>cert show</code> prints its fingerprint, which clients pin with <code>--fingerprint</code>.</td></tr>
+        <tr><td><code>sunset client</code></td><td>Registers the programs that the server knows by their certificates, so a token can be tied to one.</td></tr>
+        <tr><td><code>sunset --connect HOST:PORT</code></td><td>The shell against a server. With <code>https://</code> the connection is encrypted.</td></tr>
+      </tbody>
+    </table></div>
+    <p>A plain <code>sunset</code> on a computer where a server has the data directory connects to it by itself, and says so. <code>--local</code> turns that off. How the layers fit together is in the <a href="security-map.html">security map</a>.</p>
+  </section>
+
+  <section id="recipes">
+    <h2>Recipes</h2>
+    <div class="cols">
+      <div>
+        <h3>Copy a table into a new one</h3>
+<pre class="syn">CREATE TABLE new (id INT PRIMARY KEY, name TEXT);
+INSERT INTO new SELECT id, name FROM old;
+DROP TABLE old;
+ALTER TABLE new RENAME TO old;</pre>
+        <h3>Add a required column to a table with rows</h3>
+<pre class="syn">ALTER TABLE product ADD COLUMN unit TEXT;
+UPDATE product SET unit = 'pcs';
+ALTER TABLE product ALTER COLUMN unit SET NOT NULL;</pre>
+        <h3>See whether a search uses an index</h3>
+<pre class="syn">EXPLAIN SELECT * FROM product WHERE price &gt;= 4;</pre>
+      </div>
+      <div>
+        <h3>Change a price without clashing with others</h3>
+<pre class="syn">LOCK product (price) WHERE id = 1;
+UPDATE product SET price = 9 WHERE id = 1;</pre>
+        <h3>Give a program its own part of the data</h3>
+<pre class="term"><span class="p">$</span> <b>sunset -d data -c "USE shop; CREATE CONTEXT acme/web;"</b>
+<span class="p">$</span> <b>sunset token create --grant acme/web:write</b></pre>
+        <h3>Take rows out for another program</h3>
+<pre class="term"><span class="p">$</span> <b>sunset -F json -c "USE shop; SELECT * FROM product;"</b></pre>
+      </div>
+    </div>
+  </section>
+
+  <footer>This page is a guide with examples. The full rules, with every edge case, are in the <a href="https://github.com/frebeswe/sunset/blob/main/README.md">README</a>, and the design of the server and of the contexts is in <a href="remote.md">remote.md</a> and <a href="contexts.md">contexts.md</a>.</footer>
+  <p class="docver">
+<!-- sunset-version:begin -->
+sunset 0.1.0
+<!-- sunset-version:end -->
+  &middot; the build of a program: <code>sunset --version</code>, or the footer of Sunset Studio.</p>
+</div>
+</body>
+</html>

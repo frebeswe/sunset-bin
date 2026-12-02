@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunset security map</title>
+<style>
+/* One diagram shape (client, TLS, client certificate, token, context, data) drawn three times,
+   so that it is easy to see which gates exist in each way of running sunset.
+   The page is self-contained: no scripts and no external fonts or files. */
+/* sunset-theme:begin */
+/* The colours and type of Sunset ("Afterglow"): a black bar with the orange sun, the orange of the
+   terminal (colour 202) as the only accent, and warm greys. This is the only place that has them.
+   tools/theme.sh puts this text into web/console.html and docs/*.html; do not edit it there. */
+:root {
+  --bg: #f5f2ef; --panel: #ffffff; --text: #1a1411; --muted: #665a50; --faint: #7a6d62; --line: #ddd3ca;
+  --accent: #d9480f; --accent-text: #ffffff; --ok: #2b7a3d; --bad: #b42318; --bad-bg: #fdecea;
+  --lock: #fff0c9; --lock-other: #fddcd7; --code: #efe9e3; --hover: #f1ebe5;
+  --head-bg: #000000; --head-text: #f2e6d9; --head-line: #4a2a14; --head-bad: #ff8a80; --head-ok: #5be37d; --head-warn: #ffc857; --logo: #ff5f00;
+  --term-bg: #000000; --term: #ff5f00; --term-dim: #c24c00; --term-line: #3a1700; --term-soft: #e3a173; --term-scroll: #3d1f0c;
+  --c-tls: #0f766e; --c-client: #7c3aed; --c-token: #b45309; --c-ctx: #1d4ed8;
+  --font-head: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b0908; --panel: #151110; --text: #f2e6d9; --muted: #a68f7c; --faint: #8a7767; --line: #2e1f15;
+    --accent: #ff5f00; --accent-text: #0b0908; --ok: #6fcf86; --bad: #ff8a80; --bad-bg: #3a1a17;
+    --lock: #3d2a0c; --lock-other: #4a1d19; --code: #1c1613; --hover: #1f1814;
+    --c-tls: #4fd1c5; --c-client: #b69cff; --c-token: #ffb454; --c-ctx: #6cb6ff; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b0908; --panel: #151110; --text: #f2e6d9; --muted: #a68f7c; --faint: #8a7767; --line: #2e1f15;
+  --accent: #ff5f00; --accent-text: #0b0908; --ok: #6fcf86; --bad: #ff8a80; --bad-bg: #3a1a17;
+  --lock: #3d2a0c; --lock-other: #4a1d19; --code: #1c1613; --hover: #1f1814;
+  --c-tls: #4fd1c5; --c-client: #b69cff; --c-token: #ffb454; --c-ctx: #6cb6ff; color-scheme: dark;
+}
+.docver { margin: 6px 0 0; font: 12px/1.4 var(--font-mono); color: var(--faint); }
+/* sunset-theme:end */
+/* The names that this page uses, from the theme of Sunset. */
+:root {
+  --fg: var(--text); --tls: var(--c-tls); --client: var(--c-client); --token: var(--c-token); --ctx: var(--c-ctx);
+  --sans: var(--font-body); --mono: var(--font-mono);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 400 15px/1.55 var(--sans); }
+.page { max-width: 1040px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font: 600 30px/1.15 var(--sans); letter-spacing: -0.01em; margin: 0 0 8px; }
+h2 { font: 600 20px/1.25 var(--sans); margin: 0; }
+h3 { font: 600 12px/1.3 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+p { margin: 0; }
+code { font: 500 0.88em var(--mono); background: color-mix(in srgb, var(--fg) 7%, var(--bg)); padding: 1px 5px; border-radius: 4px; }
+.lede { max-width: 66ch; color: var(--muted); font-size: 16px; }
+
+.layers { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 28px; }
+.layer { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: 8px; padding: 12px 14px 14px; min-width: 0; }
+.layer b { display: block; color: var(--c); font-size: 15px; margin-bottom: 4px; }
+.layer span { color: var(--muted); font-size: 13.5px; }
+.m-tls, .l-tls { --c: var(--tls); } .m-client, .l-client { --c: var(--client); }
+.m-token, .l-token { --c: var(--token); } .m-ctx, .l-ctx { --c: var(--ctx); }
+
+.key { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 16px; color: var(--muted); font-size: 13px; align-items: center; }
+.key i { display: inline-block; width: 26px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 7px; }
+.key .k-on { border: 2px solid var(--fg); background: color-mix(in srgb, var(--fg) 14%, var(--bg)); }
+.key .k-opt { border: 2px dashed var(--fg); }
+.key .k-off { border: 1.5px dashed var(--faint); }
+
+section { margin-top: 52px; }
+.sec-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.sec-head .n { font: 500 13px var(--mono); color: var(--muted); }
+.sum { color: var(--muted); max-width: 70ch; margin-top: 6px; }
+.fig { margin: 18px 0 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow-x: auto; }
+.fig svg { display: block; width: 100%; min-width: 780px; height: auto; color: var(--fg); }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; margin-top: 18px; }
+.notes > div { min-width: 0; }
+.notes ul { margin: 0; padding-left: 18px; display: grid; gap: 7px; font-size: 14px; }
+.notes li::marker { color: var(--faint); }
+.notes .no h3 { color: var(--token); }
+
+.frame { fill: none; stroke: var(--line); stroke-width: 1.5; }
+.frame.dashed { stroke-dasharray: 6 5; }
+.box { fill: color-mix(in srgb, var(--fg) 3%, var(--bg)); stroke: var(--line); stroke-width: 1.5; }
+.ftitle { font: 600 11px var(--sans); letter-spacing: 0.09em; fill: var(--muted); }
+.item { fill: var(--bg); stroke: var(--fg); stroke-width: 1.4; }
+.item.off { stroke: var(--faint); stroke-dasharray: 3 4; stroke-width: 1.2; }
+.iname { font: 600 12.5px var(--sans); fill: var(--fg); }
+.iname.off, .cap.off { fill: var(--faint); }
+.cap { font: 400 11.5px var(--sans); fill: var(--muted); }
+.data { fill: var(--bg); stroke: var(--fg); stroke-width: 1.6; }
+.flow { stroke: var(--fg); stroke-width: 1.5; fill: none; }
+.chip.on { fill: color-mix(in srgb, var(--c) 16%, var(--bg)); stroke: var(--c); stroke-width: 2.2; }
+.chip.opt { fill: var(--bg); stroke: var(--c); stroke-width: 2; stroke-dasharray: 5 4; }
+.chip.off { fill: var(--bg); stroke: var(--faint); stroke-width: 1.4; stroke-dasharray: 3 4; }
+.cname { font: 600 14px var(--sans); }
+.cname.on, .cname.opt { fill: var(--c); }
+.cname.off, .cword.off { fill: var(--faint); }
+.cword { font: 500 11.5px var(--sans); fill: var(--fg); }
+
+.tablewrap { overflow-x: auto; margin-top: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 13.5px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+tr:last-child th, tr:last-child td { border-bottom: 0; }
+thead th { font: 600 12px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); background: color-mix(in srgb, var(--fg) 4%, var(--bg)); }
+tbody th { font-weight: 600; white-space: nowrap; }
+tbody th::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c, var(--faint)); margin-right: 8px; }
+td .s { display: block; font-weight: 600; }
+td .s.on { color: var(--fg); } td .s.opt { color: var(--muted); } td .s.off { color: var(--faint); }
+td span.d { color: var(--muted); }
+footer { margin-top: 36px; color: var(--muted); font-size: 13px; max-width: 74ch; }
+@media (max-width: 520px) { h1 { font-size: 25px; } }
+.site { background: var(--head-bg); color: var(--head-text); border-bottom: 1px solid var(--head-line);
+  padding-block: 11px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.site div { max-width: 1040px; margin: 0 auto; display: flex; align-items: center; gap: 9px; font: 600 16px var(--font-head); }
+.site .sun { width: 22px; height: 22px; color: var(--logo); flex: none; }
+.site span { opacity: .65; font-weight: 400; font-size: 13px; margin-left: 4px; }
+.site nav { margin-left: auto; display: flex; gap: 14px; font: 400 13px var(--font-body); }
+.site a { color: inherit; opacity: .8; text-decoration: none; }
+.site a:hover { opacity: 1; text-decoration: underline; }
+h1, h2 { font-family: var(--font-head); }
+</style>
+<!-- sunset-icon:begin -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg class='sun' xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 32 32' width='32' height='32' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' color='%23ff5f00' aria-hidden='true'%3E%3Ccircle cx='16' cy='16' r='5.6'/%3E%3Cline x1='25.40' y1='16.00' x2='29.00' y2='16.00'/%3E%3Cline x1='22.65' y1='22.65' x2='25.19' y2='25.19'/%3E%3Cline x1='16.00' y1='25.40' x2='16.00' y2='29.00'/%3E%3Cline x1='9.35' y1='22.65' x2='6.81' y2='25.19'/%3E%3Cline x1='6.60' y1='16.00' x2='3.00' y2='16.00'/%3E%3Cline x1='9.35' y1='9.35' x2='6.81' y2='6.81'/%3E%3Cline x1='16.00' y1='6.60' x2='16.00' y2='3.00'/%3E%3Cline x1='22.65' y1='9.35' x2='25.19' y2='6.81'/%3E%3C/svg%3E">
+<!-- sunset-icon:end -->
+</head>
+<body>
+<div class="site"><div><!-- sunset-sun:begin -->
+<svg class="sun" viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" color="#ff5f00" aria-hidden="true"><circle cx="16" cy="16" r="5.6"/><line x1="25.40" y1="16.00" x2="29.00" y2="16.00"/><line x1="22.65" y1="22.65" x2="25.19" y2="25.19"/><line x1="16.00" y1="25.40" x2="16.00" y2="29.00"/><line x1="9.35" y1="22.65" x2="6.81" y2="25.19"/><line x1="6.60" y1="16.00" x2="3.00" y2="16.00"/><line x1="9.35" y1="9.35" x2="6.81" y2="6.81"/><line x1="16.00" y1="6.60" x2="16.00" y2="3.00"/><line x1="22.65" y1="9.35" x2="25.19" y2="6.81"/></svg>
+<!-- sunset-sun:end -->sunset<span>security map</span><nav><a href="help.html">Help</a><a href="security-map.sv.html">Svenska</a><a href="https://github.com/frebeswe/sunset/blob/main/README.md">README</a></nav></div></div>
+<div class="page">
+  <header>
+    <h1>Security in Sunset</h1>
+    <p class="lede">Four layers can stand between a client and the data: TLS, client, token and context. How many of them apply depends on how you run sunset. These are the three ways.</p>
+  </header>
+
+  <div class="layers">
+    <div class="layer l-tls"><b>TLS</b><span>Encrypts the connection and shows which server answers: the client pins the fingerprint of the server's certificate (<code>--fingerprint</code>).</span></div>
+    <div class="layer l-client"><b>Client</b><span>A program that the server knows by the fingerprint of its TLS certificate (mTLS). A token can be tied to a client.</span></div>
+    <div class="layer l-token"><b>Token</b><span>What a client shows to get a session: the administrator token, a context token with grants, or an issuer token.</span></div>
+    <div class="layer l-ctx"><b>Context</b><span>Divides the rows of one database by system, domain and namespace. The engine enforces it, so a <code>SELECT</code> without <code>WHERE</code> leaks nothing.</span></div>
+  </div>
+  <p class="key" aria-label="Key">
+    <span><i class="k-on"></i>applies</span>
+    <span><i class="k-opt"></i>optional</span>
+    <span><i class="k-off"></i>not used</span>
+    <span>The arrows show the path of a request, from the client to the data.</span>
+  </p>
+
+  <section>
+    <div class="sec-head"><span class="n">1</span><h2>Local sunset</h2></div>
+    <p class="sum">The shell opens the files itself. There is no server and no network. What protects the data is the computer and the user account that can reach the data directory.</p>
+    <figure class="fig" style="margin-inline:0"><svg viewBox="0 0 960 340" role="img" aria-label="Local sunset: the shell opens the data directory directly. TLS, client and token are not used; the context is optional and no barrier." class="diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="currentColor"/></marker></defs>
+<rect x="5" y="20" width="950" height="308" rx="10" class="frame"/>
+<text x="17" y="40" class="ftitle">ONE PROCESS · THE COMPUTER AND THE USER ACCOUNT</text>
+<rect x="20" y="62" width="175" height="80" rx="6" class="item off"/>
+<text x="32" y="84" class="iname off">Sunset Studio</text>
+<text x="32" y="102" class="cap off">not available here: a</text>
+<text x="32" y="116" class="cap off">server serves it</text>
+<rect x="20" y="166" width="175" height="80" rx="6" class="item"/>
+<text x="32" y="188" class="iname">sunset shell</text>
+<text x="32" y="206" class="cap">opens the files directly</text>
+<text x="32" y="220" class="cap">(the engine, same process)</text>
+<line x1="195" y1="206" x2="240" y2="206" class="flow" marker-end="url(#arr)"/>
+<g class="m-tls">
+<rect x="240" y="174" width="110" height="64" rx="8" class="chip off"/>
+<text x="295.0" y="201" class="cname off" text-anchor="middle">TLS</text>
+<text x="295.0" y="220" class="cword off" text-anchor="middle">not used</text>
+<text x="295.0" y="260" class="cap" text-anchor="middle">no connection</text>
+<text x="295.0" y="274" class="cap" text-anchor="middle">to encrypt</text>
+</g>
+<g class="m-client">
+<rect x="370" y="174" width="110" height="64" rx="8" class="chip off"/>
+<text x="425.0" y="201" class="cname off" text-anchor="middle">Client</text>
+<text x="425.0" y="220" class="cword off" text-anchor="middle">not used</text>
+<text x="425.0" y="260" class="cap" text-anchor="middle">no client to</text>
+<text x="425.0" y="274" class="cap" text-anchor="middle">recognise</text>
+</g>
+<g class="m-token">
+<rect x="520" y="174" width="110" height="64" rx="8" class="chip off"/>
+<text x="575.0" y="201" class="cname off" text-anchor="middle">Token</text>
+<text x="575.0" y="220" class="cword off" text-anchor="middle">not used</text>
+<text x="575.0" y="260" class="cap" text-anchor="middle">no token: the shell</text>
+<text x="575.0" y="274" class="cap" text-anchor="middle">is the administrator</text>
+</g>
+<g class="m-ctx">
+<rect x="650" y="174" width="110" height="64" rx="8" class="chip opt"/>
+<text x="705.0" y="201" class="cname opt" text-anchor="middle">Context</text>
+<text x="705.0" y="220" class="cword opt" text-anchor="middle">optional</text>
+<text x="705.0" y="260" class="cap" text-anchor="middle">starts in ALL;</text>
+<text x="705.0" y="274" class="cap" text-anchor="middle">SET CONTEXT is</text>
+<text x="705.0" y="288" class="cap" text-anchor="middle">no barrier</text>
+</g>
+<line x1="350" y1="206" x2="370" y2="206" class="flow" marker-end="url(#arr)"/>
+<line x1="480" y1="206" x2="520" y2="206" class="flow" marker-end="url(#arr)"/>
+<line x1="630" y1="206" x2="650" y2="206" class="flow" marker-end="url(#arr)"/>
+<line x1="760" y1="206" x2="790" y2="206" class="flow" marker-end="url(#arr)"/>
+<rect x="790" y="164" width="150" height="84" rx="6" class="data"/>
+<text x="865.0" y="192" class="iname" text-anchor="middle">DATA</text>
+<text x="865.0" y="212" class="cap" text-anchor="middle">the data directory</text>
+<text x="865.0" y="226" class="cap" text-anchor="middle">~/.sunset</text>
+</svg></figure>
+    <div class="notes">
+      <div><h3>What applies</h3><ul>
+        <li>There is no connection, so no TLS, no client and no token. The shell is the administrator.</li>
+        <li>The context starts in <code>ALL</code>. <code>SET CONTEXT</code> helps you work in one part of the data, but the administrator can always go back to <code>ALL</code>.</li>
+        <li>Only one process at a time has the data directory. A second one is told <em>already in use</em>.</li>
+        <li>The settings of a server are in the file <code>server.conf</code> of the data directory. The shell shows and changes it as the administrator (<code>SHOW SERVER SETTINGS</code>, <code>SET SERVER</code>).</li>
+      </ul></div>
+      <div class="no"><h3>What is not protected</h3><ul>
+        <li>Whoever can read the data directory can read everything without going through sunset. The files are not encrypted.</li>
+        <li>Whoever can write the data directory can change <code>server.conf</code>: the address, TLS and whether <code>SHUTDOWN</code> is allowed at the next start. The file has no secrets, and is protected as the data directory is.</li>
+        <li>There is no Sunset Studio in this mode: <code>sunset serve</code> serves it. As soon as a server runs on the directory, case 2 applies, and a new <code>sunset</code> connects to the server.</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="n">2</span><h2>Local client to local server</h2></div>
+    <p class="sum">The server listens on <code>127.0.0.1:8080</code> and only this computer can reach it. The shell and Sunset Studio are clients that must show a token.</p>
+    <figure class="fig" style="margin-inline:0"><svg viewBox="0 0 960 340" role="img" aria-label="Local client to local server: the shell and Sunset Studio reach the server on 127.0.0.1. TLS and client certificates are optional, a token is required, the contexts apply." class="diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="currentColor"/></marker></defs>
+<rect x="5" y="20" width="950" height="318" rx="10" class="frame dashed"/>
+<text x="17" y="40" class="ftitle">THIS COMPUTER</text>
+<rect x="498" y="46" width="448" height="280" rx="8" class="box"/>
+<text x="512" y="68" class="ftitle">THE SERVER · 127.0.0.1:8080</text>
+<rect x="20" y="62" width="175" height="80" rx="6" class="item"/>
+<text x="32" y="84" class="iname">Sunset Studio</text>
+<text x="32" y="102" class="cap">http://127.0.0.1:8080/</text>
+<text x="32" y="116" class="cap">you paste the token</text>
+<rect x="20" y="166" width="175" height="80" rx="6" class="item"/>
+<text x="32" y="188" class="iname">sunset shell</text>
+<text x="32" y="206" class="cap">finds the server itself</text>
+<text x="32" y="220" class="cap">and reads the token file</text>
+<polyline points="195,102 212,102 212,206" class="flow" fill="none"/>
+<line x1="212" y1="206" x2="240" y2="206" class="flow" marker-end="url(#arr)"/>
+<text x="360" y="160" class="cap" text-anchor="middle">loopback</text>
+<g class="m-tls">
+<rect x="240" y="174" width="110" height="64" rx="8" class="chip opt"/>
+<text x="295.0" y="201" class="cname opt" text-anchor="middle">TLS</text>
+<text x="295.0" y="220" class="cword opt" text-anchor="middle">optional</text>
+<text x="295.0" y="260" class="cap" text-anchor="middle">http on loopback;</text>
+<text x="295.0" y="274" class="cap" text-anchor="middle">https if a cert</text>
+<text x="295.0" y="288" class="cap" text-anchor="middle">is in the directory</text>
+</g>
+<g class="m-client">
+<rect x="370" y="174" width="110" height="64" rx="8" class="chip opt"/>
+<text x="425.0" y="201" class="cname opt" text-anchor="middle">Client</text>
+<text x="425.0" y="220" class="cword opt" text-anchor="middle">optional</text>
+<text x="425.0" y="260" class="cap" text-anchor="middle">needs TLS;</text>
+<text x="425.0" y="274" class="cap" text-anchor="middle">--require-client</text>
+<text x="425.0" y="288" class="cap" text-anchor="middle">lets admin in</text>
+<text x="425.0" y="302" class="cap" text-anchor="middle">locally, no cert</text>
+</g>
+<g class="m-token">
+<rect x="520" y="174" width="110" height="64" rx="8" class="chip on"/>
+<text x="575.0" y="201" class="cname on" text-anchor="middle">Token</text>
+<text x="575.0" y="220" class="cword on" text-anchor="middle">required</text>
+<text x="575.0" y="260" class="cap" text-anchor="middle">admin token: all;</text>
+<text x="575.0" y="274" class="cap" text-anchor="middle">context token:</text>
+<text x="575.0" y="288" class="cap" text-anchor="middle">only its grants</text>
+</g>
+<g class="m-ctx">
+<rect x="650" y="174" width="110" height="64" rx="8" class="chip on"/>
+<text x="705.0" y="201" class="cname on" text-anchor="middle">Context</text>
+<text x="705.0" y="220" class="cword on" text-anchor="middle">applies</text>
+<text x="705.0" y="260" class="cap" text-anchor="middle">grants → contexts;</text>
+<text x="705.0" y="274" class="cap" text-anchor="middle">the engine</text>
+<text x="705.0" y="288" class="cap" text-anchor="middle">enforces the limit</text>
+</g>
+<line x1="350" y1="206" x2="370" y2="206" class="flow" marker-end="url(#arr)"/>
+<line x1="480" y1="206" x2="520" y2="206" class="flow" marker-end="url(#arr)"/>
+<line x1="630" y1="206" x2="650" y2="206" class="flow" marker-end="url(#arr)"/>
+<line x1="760" y1="206" x2="790" y2="206" class="flow" marker-end="url(#arr)"/>
+<rect x="790" y="164" width="150" height="84" rx="6" class="data"/>
+<text x="865.0" y="192" class="iname" text-anchor="middle">DATA</text>
+<text x="865.0" y="212" class="cap" text-anchor="middle">tables, rows</text>
+<text x="865.0" y="226" class="cap" text-anchor="middle">with a context</text>
+</svg></figure>
+    <div class="notes">
+      <div><h3>What applies</h3><ul>
+        <li><b>Token</b> is needed for everything except <code>GET /v1/health</code>. The administrator token is in the file <code>token</code> in the data directory (readable only by its owner). The shell reads it itself; in Sunset Studio you paste it.</li>
+        <li>A <b>context token</b> gives only the contexts of its grants. It may not change the schema, the contexts or the settings of the server, and cannot stop the server (<code>403</code>).</li>
+        <li>The <b>settings</b> (<code>server.conf</code>, read when the server starts) can be read and changed with the administrator token only: <code>SET SERVER</code> changes the limits at once and in the file, and writes a line in the log. <code>listen</code>, <code>tls-cert</code>, <code>tls-key</code>, <code>insecure-http</code>, <code>require-client</code> and <code>allow-shutdown</code> are refused while the server runs: they are changed in the file, with a restart.</li>
+        <li>Many wrong tokens from one address give <code>429</code> (lockout). A session belongs only to the token that opened it.</li>
+        <li><b>TLS</b> is not needed on loopback. If there is a certificate in the data directory, the server uses https here too.</li>
+      </ul></div>
+      <div class="no"><h3>What is not protected</h3><ul>
+        <li>Other users of the computer can reach the port. What stops them is the token, and that the token file can be read only by its owner.</li>
+        <li>A Windows shell and a server in WSL are one computer but two systems: the traffic goes in clear text through the localhost forwarding of WSL, and the token is what protects it, as above. <code>-d</code> must not point at the data directory of WSL over <code>\\wsl$\...</code>: the lock of the directory cannot be trusted between Windows and Linux.</li>
+        <li>Without TLS the traffic on loopback is not encrypted.</li>
+        <li>Client certificates need TLS. Without it a token cannot be tied to a client.</li>
+        <li>With <code>--require-client</code> the administrator token is accepted without a certificate from this computer, so that the shell and Sunset Studio on the server's computer work.</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="n">3</span><h2>Remote client to server</h2></div>
+    <p class="sum">The server is on another computer. Your local shell or browser talks to it over the network, so the connection must be encrypted.</p>
+    <figure class="fig" style="margin-inline:0"><svg viewBox="0 0 960 340" role="img" aria-label="Remote client to server: the connection crosses the network and must use TLS. A client certificate is optional but can be required, a token is required and can be tied to the client, the contexts apply." class="diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="currentColor"/></marker></defs>
+<rect x="5" y="20" width="220" height="318" rx="10" class="frame dashed"/>
+<text x="17" y="40" class="ftitle">YOUR COMPUTER</text>
+<rect x="488" y="20" width="468" height="318" rx="10" class="frame dashed"/>
+<text x="500" y="40" class="ftitle">THE REMOTE COMPUTER · sunset serve</text>
+<rect x="20" y="62" width="175" height="80" rx="6" class="item"/>
+<text x="32" y="84" class="iname">Sunset Studio</text>
+<text x="32" y="102" class="cap">https://host:8080/</text>
+<text x="32" y="116" class="cap">accept the cert once,</text>
+<text x="32" y="130" class="cap">paste the token</text>
+<rect x="20" y="166" width="175" height="80" rx="6" class="item"/>
+<text x="32" y="188" class="iname">sunset shell</text>
+<text x="32" y="206" class="cap">--fingerprint, token,</text>
+<text x="32" y="220" class="cap">optional --cert/--key</text>
+<polyline points="195,102 212,102 212,206" class="flow" fill="none"/>
+<line x1="212" y1="206" x2="240" y2="206" class="flow" marker-end="url(#arr)"/>
+<text x="360" y="160" class="cap" text-anchor="middle">over the network</text>
+<g class="m-tls">
+<rect x="240" y="174" width="110" height="64" rx="8" class="chip on"/>
+<text x="295.0" y="201" class="cname on" text-anchor="middle">TLS</text>
+<text x="295.0" y="220" class="cword on" text-anchor="middle">required</text>
+<text x="295.0" y="260" class="cap" text-anchor="middle">https; the client</text>
+<text x="295.0" y="274" class="cap" text-anchor="middle">pins the server&#x27;s</text>
+<text x="295.0" y="288" class="cap" text-anchor="middle">fingerprint</text>
+</g>
+<g class="m-client">
+<rect x="370" y="174" width="110" height="64" rx="8" class="chip opt"/>
+<text x="425.0" y="201" class="cname opt" text-anchor="middle">Client</text>
+<text x="425.0" y="220" class="cword opt" text-anchor="middle">optional</text>
+<text x="425.0" y="260" class="cap" text-anchor="middle">registered cert;</text>
+<text x="425.0" y="274" class="cap" text-anchor="middle">a token can be tied;</text>
+<text x="425.0" y="288" class="cap" text-anchor="middle">--require-client</text>
+<text x="425.0" y="302" class="cap" text-anchor="middle">makes it a must</text>
+</g>
+<g class="m-token">
+<rect x="520" y="174" width="110" height="64" rx="8" class="chip on"/>
+<text x="575.0" y="201" class="cname on" text-anchor="middle">Token</text>
+<text x="575.0" y="220" class="cword on" text-anchor="middle">required</text>
+<text x="575.0" y="260" class="cap" text-anchor="middle">context token:</text>
+<text x="575.0" y="274" class="cap" text-anchor="middle">only its grants;</text>
+<text x="575.0" y="288" class="cap" text-anchor="middle">a tied token</text>
+<text x="575.0" y="302" class="cap" text-anchor="middle">needs the client cert</text>
+</g>
+<g class="m-ctx">
+<rect x="650" y="174" width="110" height="64" rx="8" class="chip on"/>
+<text x="705.0" y="201" class="cname on" text-anchor="middle">Context</text>
+<text x="705.0" y="220" class="cword on" text-anchor="middle">applies</text>
+<text x="705.0" y="260" class="cap" text-anchor="middle">grants → contexts;</text>
+<text x="705.0" y="274" class="cap" text-anchor="middle">the engine</text>
+<text x="705.0" y="288" class="cap" text-anchor="middle">enforces the limit</text>
+</g>
+<line x1="350" y1="206" x2="370" y2="206" class="flow" marker-end="url(#arr)"/>
+<line x1="480" y1="206" x2="520" y2="206" class="flow" marker-end="url(#arr)"/>
+<line x1="630" y1="206" x2="650" y2="206" class="flow" marker-end="url(#arr)"/>
+<line x1="760" y1="206" x2="790" y2="206" class="flow" marker-end="url(#arr)"/>
+<rect x="790" y="164" width="150" height="84" rx="6" class="data"/>
+<text x="865.0" y="192" class="iname" text-anchor="middle">DATA</text>
+<text x="865.0" y="212" class="cap" text-anchor="middle">tables, rows</text>
+<text x="865.0" y="226" class="cap" text-anchor="middle">with a context</text>
+</svg></figure>
+    <div class="notes">
+      <div><h3>What applies</h3><ul>
+        <li><b>TLS</b> is required when the server listens beyond its own computer. The certificate is self-signed (<code>sunset cert init</code>) and the client checks only the fingerprint, like the known hosts of SSH. A wrong fingerprint: the client refuses and never sends the token.</li>
+        <li><b>Token</b> travels encrypted. A context token can have an expiry and be tied to a client. An issuer token only hands out context tokens within a ceiling, and cannot read data.</li>
+        <li><b>Client</b> (<code>sunset client new</code>): a tied token works only on a connection that shows the client's certificate. Otherwise it is <code>401</code>, and the failure counts for the lockout. <code>client remove</code> ends the token and its sessions within a second.</li>
+        <li><b>The settings</b> cannot be used to open the server: a prompt that is reached over the network cannot change the address, the encryption, <code>require-client</code> or <code>allow-shutdown</code> (only the file and a restart do), and only the administrator token reads or changes the limits.</li>
+        <li><code>--require-client</code>: every connection must show a registered certificate and every token must be tied. The administrator token is accepted without a certificate only from the server's own computer.</li>
+      </ul></div>
+      <div class="no"><h3>What is not protected</h3><ul>
+        <li>A token that is not tied and that leaks works from any computer.</li>
+        <li>If the client computer is broken into, the attacker gets both the key and the token. Tying protects against a leaked token, not against a client that is taken over.</li>
+        <li>A browser needs the certificate installed to use a tied token. Sunset Studio is therefore mostly used with a token that is not tied, or from the server's computer.</li>
+        <li><code>--insecure-http</code> on a network that you trust: the token and the data cross it in clear text.</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>The layers in the three cases</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Layer</th><th>1 · Local sunset</th><th>2 · Local client and server</th><th>3 · Remote client and server</th></tr></thead>
+        <tbody>
+          <tr class="l-tls"><th>TLS</th>
+            <td><span class="s off">not used</span><span class="d">no connection</span></td>
+            <td><span class="s opt">optional</span><span class="d">http on loopback</span></td>
+            <td><span class="s on">required</span><span class="d">or <code>--insecure-http</code> on a trusted network</span></td></tr>
+          <tr class="l-client"><th>Client (mTLS)</th>
+            <td><span class="s off">not used</span></td>
+            <td><span class="s opt">optional</span><span class="d">needs TLS</span></td>
+            <td><span class="s opt">optional</span><span class="d"><code>--require-client</code> makes it a must</span></td></tr>
+          <tr class="l-token"><th>Token</th>
+            <td><span class="s off">not used</span><span class="d">the shell is the administrator</span></td>
+            <td><span class="s on">required</span><span class="d">administrator or context token</span></td>
+            <td><span class="s on">required</span><span class="d">administrator, context or issuer token; can be tied to a client</span></td></tr>
+          <tr class="l-ctx"><th>Context</th>
+            <td><span class="s opt">optional</span><span class="d">starts in <code>ALL</code>, no barrier</span></td>
+            <td><span class="s on">applies</span><span class="d">to a context token; the engine enforces it</span></td>
+            <td><span class="s on">applies</span><span class="d">to a context token; the engine enforces it</span></td></tr>
+          <tr><th>Sunset Studio</th>
+            <td><span class="s off">not available</span><span class="d">needs a server</span></td>
+            <td><span class="d"><code>http://127.0.0.1:8080/</code>, paste the token</span></td>
+            <td><span class="d"><code>https://host:8080/</code>, accept the certificate, paste the token. A tied token needs the certificate installed in the browser.</span></td></tr>
+          <tr><th>What protects the data</th>
+            <td><span class="d">the user account and the file permissions</span></td>
+            <td><span class="d">the token, and that only this computer reaches the port</span></td>
+            <td><span class="d">TLS and the token, preferably tied to the client's certificate</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>Based on the README sections Running as a server, Encryption (TLS), Context tokens and Registered clients, and on docs/contexts.md.</footer>
+  <p class="docver">
+<!-- sunset-version:begin -->
+sunset 0.1.0
+<!-- sunset-version:end -->
+  &middot; the build of a program: <code>sunset --version</code>, or the footer of Sunset Studio.</p>
+</div>
+</body>
+</html>

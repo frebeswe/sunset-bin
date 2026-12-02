@@ -1,0 +1,339 @@
+# Storage and recovery
+
+This document describes how Sunset keeps a database on disk: the data directory and what is in it, how a database is
+defined by its text files, the table file and the index file, what a statement writes and when it is synced, how the
+schema is changed without ever leaving a half-changed database, what is done when a database is opened and closed, and what
+a crash can leave behind and how it is repaired. It ends with the decisions, what was left out and how it is tested. The
+journal that makes a transaction lasting is described in `docs/transactions.md`, the memory limit in `docs/remote.md`
+(section 5.9), the structure of an index in memory in `docs/planner.md`, and the files of tokens and clients in
+`docs/contexts.md`.
+
+## 1. Purpose and scope
+
+A database is held **in memory** while it is open: every row of every table, and every index. The files are what survives. The
+design follows from that:
+
+- **Nothing that was answered is lost.** A statement that changes rows is written to its table file and synced before it is
+  answered. A server that is killed (`kill -9`, the task manager) loses nothing that a client was told had worked.
+- **A crash is repaired, not feared.** When a data directory is opened again, a half-written record at the end of a file is cut
+  off, an index that does not match its table is built again, and a change that was being made to the schema is either all there
+  or not there at all.
+- **A database is its text files.** The catalog, the contexts, the lists and the views are plain text that a person can read,
+  copy and write by hand. The table files only hold rows, and the index files are a cache. A directory of text files opens as the
+  same database without data.
+- **Simple files.** A table file is appended to and only ever changed by marking a record dead; the file is compacted when it is
+  closed. There is no write-ahead log for single statements (a transaction has its own journal), no pages and no buffer cache.
+- **One process owns a data directory.** Inside it, changes run one at a time.
+
+The format of the files is little endian throughout. A database can hold as much as fits in memory, which is the main limit
+(README, "Limitations"; `memory-limit` in `docs/remote.md`, section 5.9).
+
+## 2. The data directory
+
+```
+<data directory>/
+├── sunset.lock          # the lock of the directory; holds the pid of the process that owns it
+├── token                # the administrator token (docs/remote.md)
+├── tokens, clients      # context tokens and registered clients (docs/contexts.md)
+├── server.conf          # the settings of the server (docs/remote.md, section 5.5)
+├── server.json          # where a running server listens (docs/remote.md, section 9.2)
+├── tls/                 # the certificate and key of the server
+├── history, settings    # the shell's history and settings (not part of any database)
+└── <database>/
+    ├── catalog          # text: the tables, columns, keys, indexes and foreign keys
+    ├── contexts         # text: the contexts of the database (only if it has any)
+    ├── lists            # text: the lookup lists (only if it has any)
+    ├── views            # text: the views (only if it has any)
+    ├── journal          # a transaction that was being made lasting (only after a crash)
+    ├── <table>.tbl      # the rows of a table (binary)
+    └── <index>.idx      # an index (binary, a cache)
+```
+
+- **Names are checked.** The name of a database, a table and an index is `a-z`, `0-9` and `_`, so an SQL statement cannot make a
+  path that leaves the directory of the database.
+- **The lock.** `sunset.lock` is locked with `fcntl(F_SETLK)` on POSIX and, on Windows, by opening it with no sharing at all (a
+  second open fails with a sharing violation); on POSIX the process that holds it writes its pid in it. A second process on the same directory is told that it is already in use (a local `sunset` then connects
+  to the server that has it: `docs/remote.md`, section 9.2). The operating system releases the lock when the process ends, also
+  after a crash, so there is no stale lock to remove. Do not point `-d` at a directory that another operating system also opens
+  (a Windows program on `\\wsl$\...`): the lock is not reliable between the two.
+- **All the files that are replaced are replaced the same way** (section 6.2).
+
+## 3. A database is its text files
+
+`catalog`, `contexts`, `lists` and `views` define a database completely: the tables, columns, keys, indexes, foreign keys, shared
+tables, contexts, lookup lists and views, and the level of transactions. The `.tbl` files only hold the rows. So a directory with
+just the text files, copied from another database or written by hand, opens as the same database **without data**:
+
+- a table that the catalog names and that has no `.tbl` file starts empty (its file is made), and `sunset` says so once when the
+  database is opened ("3 tables had no data file and start empty (customer, job, country)"). A table file that is missing from a
+  database that has data is also made empty, with the same message: it is worth looking at if it was not expected;
+- an index without a file is built from the rows;
+- a catalog may leave out the index of the primary key and `notnull` on key columns: a column marked `pk` is a key column, so
+  `pk_<table>` is made on the key columns in the order of the table, and the columns cannot be NULL. A key in another order than
+  the table is written with its own `index pk_<table> ...` line;
+- `contexts`, `lists` and `views` may be left out. A column that uses a list that is not in `lists` is refused when a row is
+  written.
+
+This is the way to move a schema: copy `catalog`, `contexts`, `lists` and `views` into `<data directory>/<database>/` and start
+`sunset`. The demo database is built into the program this way (`CREATE DATABASE name FROM DEMO`): its text files are embedded,
+written, and opened (README, "A demo database").
+
+### 3.1 The catalog
+
+Line-based text. The first line is `sunset-catalog 1`; after it come the level of transactions if it is not off, and then, for each
+table, its lines:
+
+```
+sunset-catalog 1
+transactions optional
+table products
+col id int pk notnull
+col name text notnull default 'unnamed'
+onupdate NOW
+col price real
+col stock int
+col state char(20) notnull
+list status
+fk restrict part products id
+index pk_products products id unique pk
+index idx_price products price
+index idx_name_price products name,price unique
+```
+
+- `table NAME [FILE]`: the table, and the name of its file without `.tbl` when that is not the name of the table (section 7). A
+  line `shared` right after it makes the table shared (`docs/contexts.md`, section 8).
+- `col NAME TYPE [pk] [notnull] [default TEXT]`: a column. The type is `int`, `real`, `text`, `date` or `char(n)`. `default` runs
+  to the end of the line, which is the text of the default expression (README, "DEFAULT"). The flags are `pk` and `notnull`.
+- `onupdate TEXT` after a `col`: the `ON UPDATE` rule of that column. `list NAME`: the lookup list of that column.
+- `fk cascade|restrict COLS TABLE COLS`: a foreign key of the table, its columns and the columns that it refers to, in the same
+  order (README, "Foreign keys").
+- `index NAME TABLE COLS [unique] [pk]`: an index, its columns in the order of the key, separated by commas.
+
+A sunset from before a kind of line stops at a catalog that has it, instead of reading it wrong: it cannot damage table files that
+it does not understand. The catalog is read strictly: a bad line, an unknown type, a foreign key that does not have its tables and
+key, or an empty file, stops the opening of that database with the name of the directory.
+
+### 3.2 The other text files
+
+- **`contexts`** (`sunset-contexts 1`): `next ID` and a line `context ID PARENT NAME` for each context (`docs/contexts.md`,
+  section 3).
+- **`lists`** (`sunset-lists 1`): for each list a line `list NAME value|position blank|noblank text|int|real [shared|ordinary]`
+  and one line `item S D N VALUE` for each of its values in the order of their positions. The three numbers are the ids of the
+  context of the value (all 0 for a value of every context), and the rest of the line, after one space, is the value as text with
+  its spaces. A list line without a kind is a shared list, as every list was before there were ordinary lists. A wrong line makes
+  the file damaged and the database does not open.
+- **`views`** (`sunset-views 1`): one line for each view, its name, a tab, and the `SELECT` as it was written, with a backslash,
+  a newline, a return and a tab written as `\\`, `\n`, `\r` and `\t` (`docs/views.md`, section 6). The text is parsed when the view
+  is read, so a view that no longer parses is not valid, and the database still opens.
+
+All four are written the same way after every change (section 6.2). A damaged `catalog`, `contexts`, `lists` or `views` (a line with no tab, a name
+that is not a name, or the same name twice) stops the database from opening, with the name of the file; a view whose text no longer
+parses is only not valid.
+
+## 4. The table file
+
+A heap file: a header, then records in the order in which they were added.
+
+```
+header (12 bytes): "SNTB"  u32 version (= 2)  u32 number of columns
+record:            u8 live (1) / dead (0)
+                   u32 length of the payload
+                   payload: u64 rowid, u32 system, u32 domain, u32 namespace (the stamp of the row:
+                            ids of its context, 0 for none), then one value for each column
+value:             u8 tag  0 = NULL
+                           1 = INT   + i64 (8 bytes)
+                           2 = REAL  + f64 (8 bytes, the bits)
+                           3 = TEXT  + u32 length + bytes (UTF-8, no terminating NUL)
+                           4 = DATE  + i64 microseconds since 1970-01-01T00:00:00Z (8 bytes)
+```
+
+- **A row has an id that is never reused.** Row ids count up from the highest one that is in the file; they are what locks name
+  (`docs/remote.md`, section 4.1), what an index points at, and what keeps a row where it is in memory (`docs/planner.md`,
+  section 3.4). The stamp is the context of the row (`docs/contexts.md`, section 2.2); a file of version 1, from before contexts,
+  has no stamp in its records, is read as "all rows global" and is written again as version 2 when the database is opened.
+- **`INSERT`** appends records at the end of the file with the next free row ids. All the rows of a statement are appended in one
+  write.
+- **`DELETE`** sets the first byte of each record to 0, in place.
+- **`UPDATE`** appends a new record with the same row id and marks the old one dead. The new records of a statement are written in
+  one write, then the old ones are marked dead.
+- **Dead records stay** in the file until it is compacted. The number of rows, the number of dead records and the size of the file
+  are what an index file is checked against (section 5).
+- **Compaction.** When a database is closed, a table whose file has at least a quarter of its records dead is rewritten without
+  them, to a new file that replaces the old one atomically (section 6.2). A load of a version 1 file does the same, to write it as
+  version 2.
+
+**Loading.** The whole file is read into memory when the database is opened, row by row, and the rows are sorted by row id (an
+update puts the new record last, so file order is not row id order). Each row remembers where its record is in the file, which is
+what makes a delete or an update able to mark the old record dead without searching. Two things in a file are repaired by the load:
+
+- **A torn last record.** If the last record is incomplete (its length goes past the end of the file, or the header is cut), the
+  file is cut off at the end of the last whole record. Records that are complete are never touched.
+- **The same row id twice.** A crash between "write the new record" and "mark the old one dead" in an `UPDATE` leaves two live
+  records with one id. The newest, the one that is later in the file, wins, and the other is marked dead.
+
+A record that is whole but wrong (an unknown tag, a payload that is not the sum of its values, a table with another number of
+columns than the catalog) is not repaired: the file is corrupt, and the database does not open, with the name of the file and the
+offset.
+
+## 5. The index file
+
+An index is a sorted list of entries in memory (`docs/planner.md`, section 3), and the file is **only a cache** of it:
+
+```
+header:  "SIDX"  u32 version (= 3)  u32 number of columns of the index
+         u64 size of the table file   ┐
+         u64 number of live rows      ├─ the stamp of the table that the index describes
+         u64 number of dead records   ┘
+         u64 number of entries
+entries: u32 system, u32 domain, u32 namespace (the context of the row),
+         one value for each column of the key (the encoding of section 4), u64 row id
+         -- sorted by (context, key, row id)
+```
+
+- **It is saved when the database is closed**, if anything changed in it, and loaded when the database is opened.
+- **It is trusted only if it matches.** When an index file is loaded, its stamp must be the stamp of the table file as it is now
+  (the size of the file, the live rows and the dead records), and its entries must be in order. Otherwise the file is thrown away
+  and the index is built from the rows (`table_rebuild_index`): sorted, and checked for duplicates when it is unique. So after a
+  crash, or when an index file is missing, old, damaged or from an older version of the format, the index is built again, and no
+  data is lost. An index file can be deleted at any time.
+- **A statement never leaves a trusted file behind.** Every change to a table changes its stamp, so an index file that was written
+  before is no longer trusted. This is why an index file written at close is enough, and nothing has to be written to it while
+  statements run: an index that has not been saved since a change is simply built again after a crash.
+
+Building an index costs a sort of the rows, so a very large table with several indexes opens more slowly after a crash than after a
+clean close.
+
+## 6. Writing
+
+### 6.1 A statement that changes rows
+
+1. The statement is checked and its new rows are made, in memory, before anything is written: the types, the keys, the foreign keys,
+   the lists, the memory limit. A statement that fails changes nothing, on disk or in memory.
+2. The records are written to the end of the table file in one write, and the old records of an update or delete are marked dead
+   (section 4).
+3. The indexes are brought up to date in memory.
+4. **The file is synced** (`fsync`) before the statement is answered. With group commit (`group-commit-ms`, `docs/remote.md`,
+   section 5.6) the sync is left for the end of a short window, shared by every statement in it, and the answers wait; nothing is
+   answered that is not on disk.
+
+A single statement that changes many rows is **not one write**: a crash in the middle of an `UPDATE` of a thousand rows may leave
+some of them changed. What is guaranteed is what was answered. A group of statements that must be all or nothing is a transaction
+(`docs/transactions.md`), which writes its changes to a journal that is either there whole or not at all.
+
+### 6.2 Replacing a whole file
+
+The catalog, the other text files, the files of tokens and clients, a compacted table file, a new table file after `ALTER TABLE`, and
+an index file are written in one way (`fs_write_atomic`): the new contents are written to `<file>.tmp`, flushed and synced, and the
+file is renamed over the old one (`rename` on POSIX; `MoveFileEx` with `MOVEFILE_REPLACE_EXISTING` and `MOVEFILE_WRITE_THROUGH` on
+Windows). A reader, or a crash, finds the old file or the new file, never a mixture. A table file is closed while it is replaced,
+since Windows cannot replace an open file, and is opened again afterwards, also when writing failed.
+
+The directory itself is not synced after the rename. A power cut at the worst moment can therefore lose the rename, which leaves the
+old file in place, still a whole file. A power cut cannot be tested here, and the guarantee about it is only as good as the disk's
+promise to keep what it has been told to sync.
+
+## 7. Changing the schema
+
+The **catalog is the commit point** of every change to the schema: the change is made so that a crash before the catalog is
+replaced leaves the old database, and a crash after leaves the new one. Anything that is left over is a file that nothing refers to.
+
+- **`CREATE TABLE`**: the table file is written, then the catalog. A crash in between leaves a file that nothing uses.
+- **`DROP TABLE`**: the catalog is written without the table, then its files are removed. A crash in between leaves files that
+  nothing uses. A table that a foreign key refers to is not dropped.
+- **`CREATE INDEX`**: the index is built from the rows (a unique index that finds a duplicate is refused), then the catalog is
+  written. The index file is written when the database is closed.
+- **`ADD COLUMN`, `DROP COLUMN`, `MOVE COLUMN`**: the columns of a table change place or number, so a **new table file** is written
+  (`<table>.1.tbl`, or the next name that no table uses) and synced, then the catalog is replaced to point at it, then the old file is
+  deleted. In memory the new rows and file are swapped in first and swapped back if the catalog cannot be written (`TableAlter` in
+  `src/table.c`), so a failed change leaves the table as it was. The indexes name their columns by number, so they are renumbered at
+  the swap, and are saved again when the database is closed.
+- **Changes that touch only the catalog**: renaming a table (the file keeps its name, which is why a `table` line can name a file),
+  renaming a column or an index, `ADD PRIMARY KEY`, `DROP PRIMARY KEY`, `SET NOT NULL`, `DROP NOT NULL`, adding and dropping a foreign
+  key, `SET SHARED` and `SET NOT SHARED`, a list for a column, and the level of transactions. The rows are not rewritten.
+- **`ALTER DATABASE ... RENAME TO`**: the database is closed (its files written), its directory is renamed, and it is opened again.
+  The tokens that are tied to it follow the new name (`docs/contexts.md`, section 4.1).
+- **`DROP DATABASE`**: the database is closed and its directory removed.
+
+A change to the schema waits for the locks that it would break (`docs/remote.md`, section 4.3) and is refused while a transaction is
+open in the database (`docs/transactions.md`, section 3).
+
+## 8. Opening and closing a database
+
+**Opening** (`db_open`), in this order:
+
+1. A transaction that a crash cut off is finished: if a `journal` is there it is written to the table files again, and removed
+   (`docs/transactions.md`, section 5.2). Writing it twice is harmless.
+2. The catalog is read, and the keys that a hand-written catalog left out are completed.
+3. Every foreign key is checked to have its tables and key.
+4. `contexts`, `lists` and `views` are read.
+5. For each table: its file is loaded (and repaired, section 4), or made if it is missing; then each of its indexes is loaded from
+   its file, or built when the file does not match.
+6. The tables are made ready for reading by several threads (`docs/parallel-readers.md`, section 3.5).
+
+A database is opened when a statement first names it, and stays open. A server holds all that it has been asked for.
+
+**Closing** (`db_close`), for each table: the file is compacted if a quarter of it is dead, synced, and the index files that changed
+are saved. A database is closed by `USE` of another database (in the shell, which has one open database), by `DROP DATABASE`, by
+`ALTER DATABASE ... RENAME TO`, and when the server or the shell stops. A server that is killed does not close its databases, which is
+what sections 4 and 5 repair.
+
+## 9. What a crash can leave
+
+| The process is killed ... | What is on disk | What opening does |
+|---|---|---|
+| while a record is being appended | a last record that is cut off | cuts the file at the end of the last whole record |
+| between the new record and the marking of the old one in an `UPDATE` | two live records with one row id | the later wins; the other is marked dead |
+| in the middle of marking many records dead | some old records dead, some not (a statement is not one write) | the same rule, row by row |
+| after writing, before the sync | records that may or may not be on disk | nothing was answered for them, so either is right |
+| while a file is being replaced | the old file, and a `.tmp` file | the old file is used; the `.tmp` is overwritten by the next change |
+| between a new table file and the catalog | the old catalog, and a file that nothing uses | the old table; the unused file is overwritten by the next change |
+| between the catalog and the removal of the old file | the new catalog, and an old file that nothing uses | the new table; the old file stays until it is overwritten |
+| while an index file would be saved (or before it) | an index file that does not match | the index is built from the rows |
+| while a transaction is made lasting | a `journal`, or none | a journal is written to the tables again; none means the transaction never counted |
+
+`make crash-test` kills a server with SIGKILL twelve times in the middle of writes from several clients and checks the result after
+each restart (section 12).
+
+## 10. Decisions
+
+| Question | Decision | Why |
+|---|---|---|
+| Where the data lives | all of it in memory while a database is open; the files are the durable form | reads need no I/O and no cache; the memory limit makes the size of the data explicit |
+| How rows are stored | a heap file: records appended, a record killed by clearing one byte, compaction at close | writing is one append; no page structure; recovery is one pass |
+| When a statement is answered | after its table file is synced; with group commit, after the sync that the window shares | nothing that was answered can be lost |
+| What defines a database | its text files; the table files hold only rows; the index files are a cache | a schema can be copied, read and written by hand, and an index can never be wrong in a way that matters |
+| How an index file is trusted | by the size, live rows and dead records of the table file, and its own order | any change to the table makes it stale, so stale files are never used |
+| When index files are written | when the database is closed | nothing has to be written while statements run |
+| How files are replaced | a temporary file, synced, renamed over the old one | a reader or a crash finds a whole old or a whole new file |
+| The commit point of a schema change | the replacing of the catalog | a crash leaves the old or the new database, and at most a file that nothing uses |
+| A statement that changes many rows | not one write; a crash may leave some changed | making it atomic needs a log of every change; a transaction has one when it is wanted |
+| A row that has two live records | the later one wins | the only way it can happen is the crash between an update's two writes |
+| Corrupt records that are whole | not repaired; the database does not open | guessing at damaged data would hide damage |
+| Who may use a directory | one process, by a lock that the operating system releases | no stale locks after a crash |
+
+## 11. Not included
+
+- A write-ahead log or a page cache for single statements, and so a statement that changes many rows is not all or nothing after a
+  crash (a transaction is).
+- Syncing the directory after a rename.
+- Encrypting the files, or checksums on records (a record that is whole but changed is not noticed).
+- Databases larger than memory, and tables that are read from the file when they are needed.
+- Compaction while the database is open, or by statement; it happens when a database is closed.
+- Saving an index file as the data changes.
+
+## 12. Tests
+
+- `test_persistence` (in `tests/test_engine.c`) checks that data survives a shutdown, that many updates leave dead records that the
+  shutdown compacts away (the file is more than five times smaller), that a unique index still refuses duplicates after a restart, and
+  that index files that do not match the table, or are from an older version, are ignored and rebuilt. `test_database_from_files`
+  opens a database that has only its text files, with a catalog that leaves out the keys, and checks the notice about tables without
+  files; `tests/test_contexts.c` checks rows, keys and indexes after restarts in contexts, including the old table file of version 1.
+- `tests/test_index.c` tests the index in memory and its file: random changes against a model, a bulk build and a save and load
+  (`test_bulk_and_file`), duplicates, and the order of row ids.
+- `tests/test_transactions.c` has a process that dies right after its journal is written, and checks that opening finishes it.
+- `make crash-test` (`tests/crash/crash_test.py`) kills a server with SIGKILL at a random moment, twelve times, while six clients
+  insert rows, add to counters, and make, fill and drop tables; after each restart every answered row must be there, no row that was
+  not sent, every counter between what was answered and that plus the one request each client had on its way, every table readable and
+  no locks left. Further runs kill a server that moves rows between contexts with `MOVE`, one that makes contexts, one that moves money
+  between accounts in transactions, and servers with I/O threads, group commit and read threads.
+- The fuzz test (`make test`, `make fuzz`) damages input to the SQL parser and engine and checks that the files still load after a run.

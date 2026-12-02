@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunset säkerhetskarta</title>
+<style>
+/* One diagram shape (client, TLS, client certificate, token, context, data) drawn three times,
+   so that it is easy to see which gates exist in each way of running sunset.
+   Generated page, self-contained: no scripts and no external fonts or files. */
+/* sunset-theme:begin */
+/* The colours and type of Sunset ("Afterglow"): a black bar with the orange sun, the orange of the
+   terminal (colour 202) as the only accent, and warm greys. This is the only place that has them.
+   tools/theme.sh puts this text into web/console.html and docs/*.html; do not edit it there. */
+:root {
+  --bg: #f5f2ef; --panel: #ffffff; --text: #1a1411; --muted: #665a50; --faint: #7a6d62; --line: #ddd3ca;
+  --accent: #d9480f; --accent-text: #ffffff; --ok: #2b7a3d; --bad: #b42318; --bad-bg: #fdecea;
+  --lock: #fff0c9; --lock-other: #fddcd7; --code: #efe9e3; --hover: #f1ebe5;
+  --head-bg: #000000; --head-text: #f2e6d9; --head-line: #4a2a14; --head-bad: #ff8a80; --head-ok: #5be37d; --head-warn: #ffc857; --logo: #ff5f00;
+  --term-bg: #000000; --term: #ff5f00; --term-dim: #c24c00; --term-line: #3a1700; --term-soft: #e3a173; --term-scroll: #3d1f0c;
+  --c-tls: #0f766e; --c-client: #7c3aed; --c-token: #b45309; --c-ctx: #1d4ed8;
+  --font-head: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b0908; --panel: #151110; --text: #f2e6d9; --muted: #a68f7c; --faint: #8a7767; --line: #2e1f15;
+    --accent: #ff5f00; --accent-text: #0b0908; --ok: #6fcf86; --bad: #ff8a80; --bad-bg: #3a1a17;
+    --lock: #3d2a0c; --lock-other: #4a1d19; --code: #1c1613; --hover: #1f1814;
+    --c-tls: #4fd1c5; --c-client: #b69cff; --c-token: #ffb454; --c-ctx: #6cb6ff; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b0908; --panel: #151110; --text: #f2e6d9; --muted: #a68f7c; --faint: #8a7767; --line: #2e1f15;
+  --accent: #ff5f00; --accent-text: #0b0908; --ok: #6fcf86; --bad: #ff8a80; --bad-bg: #3a1a17;
+  --lock: #3d2a0c; --lock-other: #4a1d19; --code: #1c1613; --hover: #1f1814;
+  --c-tls: #4fd1c5; --c-client: #b69cff; --c-token: #ffb454; --c-ctx: #6cb6ff; color-scheme: dark;
+}
+.docver { margin: 6px 0 0; font: 12px/1.4 var(--font-mono); color: var(--faint); }
+/* sunset-theme:end */
+/* The names that this page uses, from the theme of Sunset. */
+:root {
+  --fg: var(--text); --tls: var(--c-tls); --client: var(--c-client); --token: var(--c-token); --ctx: var(--c-ctx);
+  --sans: var(--font-body); --mono: var(--font-mono);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 400 15px/1.55 var(--sans); }
+.page { max-width: 1040px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font: 600 30px/1.15 var(--sans); letter-spacing: -0.01em; margin: 0 0 8px; }
+h2 { font: 600 20px/1.25 var(--sans); margin: 0; }
+h3 { font: 600 12px/1.3 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+p { margin: 0; }
+code { font: 500 0.88em var(--mono); background: color-mix(in srgb, var(--fg) 7%, var(--bg)); padding: 1px 5px; border-radius: 4px; }
+.lede { max-width: 66ch; color: var(--muted); font-size: 16px; }
+
+.layers { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 28px; }
+.layer { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: 8px; padding: 12px 14px 14px; min-width: 0; }
+.layer b { display: block; color: var(--c); font-size: 15px; margin-bottom: 4px; }
+.layer span { color: var(--muted); font-size: 13.5px; }
+.m-tls, .l-tls { --c: var(--tls); } .m-client, .l-client { --c: var(--client); }
+.m-token, .l-token { --c: var(--token); } .m-ctx, .l-ctx { --c: var(--ctx); }
+
+.key { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 16px; color: var(--muted); font-size: 13px; align-items: center; }
+.key i { display: inline-block; width: 26px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 7px; }
+.key .k-on { border: 2px solid var(--fg); background: color-mix(in srgb, var(--fg) 14%, var(--bg)); }
+.key .k-opt { border: 2px dashed var(--fg); }
+.key .k-off { border: 1.5px dashed var(--faint); }
+
+section { margin-top: 52px; }
+.sec-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.sec-head .n { font: 500 13px var(--mono); color: var(--muted); }
+.sum { color: var(--muted); max-width: 70ch; margin-top: 6px; }
+.fig { margin: 18px 0 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow-x: auto; }
+.fig svg { display: block; width: 100%; min-width: 780px; height: auto; color: var(--fg); }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; margin-top: 18px; }
+.notes > div { min-width: 0; }
+.notes ul { margin: 0; padding-left: 18px; display: grid; gap: 7px; font-size: 14px; }
+.notes li::marker { color: var(--faint); }
+.notes .no h3 { color: var(--token); }
+
+.frame { fill: none; stroke: var(--line); stroke-width: 1.5; }
+.frame.dashed { stroke-dasharray: 6 5; }
+.box { fill: color-mix(in srgb, var(--fg) 3%, var(--bg)); stroke: var(--line); stroke-width: 1.5; }
+.ftitle { font: 600 11px var(--sans); letter-spacing: 0.09em; fill: var(--muted); }
+.item { fill: var(--bg); stroke: var(--fg); stroke-width: 1.4; }
+.item.off { stroke: var(--faint); stroke-dasharray: 3 4; stroke-width: 1.2; }
+.iname { font: 600 12.5px var(--sans); fill: var(--fg); }
+.iname.off, .cap.off { fill: var(--faint); }
+.cap { font: 400 11.5px var(--sans); fill: var(--muted); }
+.data { fill: var(--bg); stroke: var(--fg); stroke-width: 1.6; }
+.flow { stroke: var(--fg); stroke-width: 1.5; fill: none; }
+.chip.on { fill: color-mix(in srgb, var(--c) 16%, var(--bg)); stroke: var(--c); stroke-width: 2.2; }
+.chip.opt { fill: var(--bg); stroke: var(--c); stroke-width: 2; stroke-dasharray: 5 4; }
+.chip.off { fill: var(--bg); stroke: var(--faint); stroke-width: 1.4; stroke-dasharray: 3 4; }
+.cname { font: 600 14px var(--sans); }
+.cname.on, .cname.opt { fill: var(--c); }
+.cname.off, .cword.off { fill: var(--faint); }
+.cword { font: 500 11.5px var(--sans); fill: var(--fg); }
+
+.tablewrap { overflow-x: auto; margin-top: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 13.5px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+tr:last-child th, tr:last-child td { border-bottom: 0; }
+thead th { font: 600 12px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); background: color-mix(in srgb, var(--fg) 4%, var(--bg)); }
+tbody th { font-weight: 600; white-space: nowrap; }
+tbody th::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c, var(--faint)); margin-right: 8px; }
+td .s { display: block; font-weight: 600; }
+td .s.on { color: var(--fg); } td .s.opt { color: var(--muted); } td .s.off { color: var(--faint); }
+td span.d { color: var(--muted); }
+footer { margin-top: 36px; color: var(--muted); font-size: 13px; max-width: 74ch; }
+@media (max-width: 520px) { h1 { font-size: 25px; } }
+.site { background: var(--head-bg); color: var(--head-text); border-bottom: 1px solid var(--head-line);
+  padding-block: 11px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.site div { max-width: 1040px; margin: 0 auto; display: flex; align-items: center; gap: 9px; font: 600 16px var(--font-head); }
+.site .sun { width: 22px; height: 22px; color: var(--logo); flex: none; }
+.site span { opacity: .65; font-weight: 400; font-size: 13px; margin-left: 4px; }
+.site nav { margin-left: auto; display: flex; gap: 14px; font: 400 13px var(--font-body); }
+.site a { color: inherit; opacity: .8; text-decoration: none; }
+.site a:hover { opacity: 1; text-decoration: underline; }
+h1, h2 { font-family: var(--font-head); }
+</style>
+<!-- sunset-icon:begin -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg class='sun' xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 32 32' width='32' height='32' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' color='%23ff5f00' aria-hidden='true'%3E%3Ccircle cx='16' cy='16' r='5.6'/%3E%3Cline x1='25.40' y1='16.00' x2='29.00' y2='16.00'/%3E%3Cline x1='22.65' y1='22.65' x2='25.19' y2='25.19'/%3E%3Cline x1='16.00' y1='25.40' x2='16.00' y2='29.00'/%3E%3Cline x1='9.35' y1='22.65' x2='6.81' y2='25.19'/%3E%3Cline x1='6.60' y1='16.00' x2='3.00' y2='16.00'/%3E%3Cline x1='9.35' y1='9.35' x2='6.81' y2='6.81'/%3E%3Cline x1='16.00' y1='6.60' x2='16.00' y2='3.00'/%3E%3Cline x1='22.65' y1='9.35' x2='25.19' y2='6.81'/%3E%3C/svg%3E">
+<!-- sunset-icon:end -->
+</head>
+<body>
+<div class="site"><div><!-- sunset-sun:begin -->
+<svg class="sun" viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" color="#ff5f00" aria-hidden="true"><circle cx="16" cy="16" r="5.6"/><line x1="25.40" y1="16.00" x2="29.00" y2="16.00"/><line x1="22.65" y1="22.65" x2="25.19" y2="25.19"/><line x1="16.00" y1="25.40" x2="16.00" y2="29.00"/><line x1="9.35" y1="22.65" x2="6.81" y2="25.19"/><line x1="6.60" y1="16.00" x2="3.00" y2="16.00"/><line x1="9.35" y1="9.35" x2="6.81" y2="6.81"/><line x1="16.00" y1="6.60" x2="16.00" y2="3.00"/><line x1="22.65" y1="9.35" x2="25.19" y2="6.81"/></svg>
+<!-- sunset-sun:end -->sunset<span>säkerhetskarta</span><nav><a href="help.sv.html">Hjälp</a><a href="security-map.html">English</a><a href="https://github.com/frebeswe/sunset/blob/main/README.md">README</a></nav></div></div>
+<div class="page">
+  <header>
+    <h1>Säkerheten i Sunset</h1>
+    <p class="lede">Fyra lager kan stå mellan en klient och datan: TLS, klient, token och kontext. Hur många av dem som gäller beror på hur du kör sunset. Här är de tre sätten.</p>
+  </header>
+
+  <div class="layers">
+    <div class="layer l-tls"><b>TLS</b><span>Krypterar anslutningen och visar vilken server som svarar: klienten låser serverns certifikatavtryck (<code>--fingerprint</code>).</span></div>
+    <div class="layer l-client"><b>Klient</b><span>Ett program som servern känner igen på avtrycket av dess TLS-certifikat (mTLS). Ett token kan bindas till en klient.</span></div>
+    <div class="layer l-token"><b>Token</b><span>Det klienten visar för att få en session: administratörstoken, context-token med grants, eller utfärdar-token.</span></div>
+    <div class="layer l-ctx"><b>Kontext</b><span>Delar raderna i en databas efter system, domän och namnrymd. Motorn tvingar fram det, så ett <code>SELECT</code> utan <code>WHERE</code> läcker inget.</span></div>
+  </div>
+  <p class="key" aria-label="Teckenförklaring">
+    <span><i class="k-on"></i>gäller</span>
+    <span><i class="k-opt"></i>valfritt</span>
+    <span><i class="k-off"></i>används inte</span>
+    <span>Pilarna visar vägen för ett anrop, från klienten till datan.</span>
+  </p>
+
+  <section>
+    <div class="sec-head"><span class="n">1</span><h2>Lokal sunset</h2></div>
+    <p class="sum">Skalet öppnar filerna själv. Ingen server, inget nätverk. Det som skyddar datan är datorn och användarkontot som når datakatalogen.</p>
+    <figure class="fig"><svg viewBox="0 0 960 340" role="img" aria-label="Lokal sunset: skalet öppnar datakatalogen direkt. TLS, klient och token används inte; kontexten är valfri och ingen spärr." class="diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="currentColor"/></marker></defs>
+<rect x="5" y="20" width="950" height="308" rx="10" class="frame"/>
+<text x="17" y="40" class="ftitle">SAMMA PROCESS · DATORN OCH ANVÄNDARKONTOT</text>
+<rect x="20" y="62" width="175" height="80" rx="6" class="item off"/>
+<text x="32" y="84" class="iname off">Sunset Studio</text>
+<text x="32" y="102" class="cap off">finns inte här: den</text>
+<text x="32" y="116" class="cap off">serveras av en server</text>
+<rect x="20" y="166" width="175" height="80" rx="6" class="item"/>
+<text x="32" y="188" class="iname">sunset-skal</text>
+<text x="32" y="206" class="cap">öppnar filerna direkt</text>
+<text x="32" y="220" class="cap">(motorn i samma process)</text>
+<line x1="195" y1="206" x2="240" y2="206" class="flow" marker-end="url(#arr)"/>
+<g class="m-tls">
+<rect x="240" y="174" width="110" height="64" rx="8" class="chip off"/>
+<text x="295.0" y="201" class="cname off" text-anchor="middle">TLS</text>
+<text x="295.0" y="220" class="cword off" text-anchor="middle">används inte</text>
+<text x="295.0" y="260" class="cap" text-anchor="middle">ingen anslutning</text>
+<text x="295.0" y="274" class="cap" text-anchor="middle">att kryptera</text>
+</g>
+<g class="m-client">
+<rect x="370" y="174" width="110" height="64" rx="8" class="chip off"/>
+<text x="425.0" y="201" class="cname off" text-anchor="middle">Klient</text>
+<text x="425.0" y="220" class="cword off" text-anchor="middle">används inte</text>
+<text x="425.0" y="260" class="cap" text-anchor="middle">ingen klient att</text>
+<text x="425.0" y="274" class="cap" text-anchor="middle">känna igen</text>
+</g>
+<g class="m-token">
+<rect x="520" y="174" width="110" height="64" rx="8" class="chip off"/>
+<text x="575.0" y="201" class="cname off" text-anchor="middle">Token</text>
+<text x="575.0" y="220" class="cword off" text-anchor="middle">används inte</text>
+<text x="575.0" y="260" class="cap" text-anchor="middle">inget token: skalet</text>
+<text x="575.0" y="274" class="cap" text-anchor="middle">är administratör</text>
+</g>
+<g class="m-ctx">
+<rect x="650" y="174" width="110" height="64" rx="8" class="chip opt"/>
+<text x="705.0" y="201" class="cname opt" text-anchor="middle">Kontext</text>
+<text x="705.0" y="220" class="cword opt" text-anchor="middle">valfritt</text>
+<text x="705.0" y="260" class="cap" text-anchor="middle">börjar i ALL;</text>
+<text x="705.0" y="274" class="cap" text-anchor="middle">SET CONTEXT är</text>
+<text x="705.0" y="288" class="cap" text-anchor="middle">ingen spärr</text>
+</g>
+<line x1="350" y1="206" x2="370" y2="206" class="flow" marker-end="url(#arr)"/>
+<line x1="480" y1="206" x2="520" y2="206" class="flow" marker-end="url(#arr)"/>
+<line x1="630" y1="206" x2="650" y2="206" class="flow" marker-end="url(#arr)"/>
+<line x1="760" y1="206" x2="790" y2="206" class="flow" marker-end="url(#arr)"/>
+<rect x="790" y="164" width="150" height="84" rx="6" class="data"/>
+<text x="865.0" y="192" class="iname" text-anchor="middle">DATA</text>
+<text x="865.0" y="212" class="cap" text-anchor="middle">datakatalogen</text>
+<text x="865.0" y="226" class="cap" text-anchor="middle">~/.sunset</text>
+</svg></figure>
+    <div class="notes">
+      <div><h3>Det som gäller</h3><ul>
+        <li>Ingen anslutning, alltså ingen TLS, ingen klient och inget token. Skalet är administratör.</li>
+        <li>Kontexten börjar i <code>ALL</code>. <code>SET CONTEXT</code> hjälper dig att arbeta i en del av datan, men administratören kan alltid gå tillbaka till <code>ALL</code>.</li>
+        <li>Bara en process i taget har datakatalogen. En andra får <em>already in use</em>.</li>
+        <li>Serverns inställningar ligger i filen <code>server.conf</code> i datakatalogen. Skalet visar och ändrar den som administratör (<code>SHOW SERVER SETTINGS</code>, <code>SET SERVER</code>).</li>
+      </ul></div>
+      <div class="no"><h3>Det som inte skyddas</h3><ul>
+        <li>Den som kan läsa datakatalogen kan läsa allt utan att gå via sunset. Filerna är inte krypterade.</li>
+        <li>Den som kan skriva i datakatalogen kan ändra <code>server.conf</code>: adressen, TLS och om <code>SHUTDOWN</code> är tillåtet vid nästa start. Filen har inga hemligheter och skyddas som datakatalogen.</li>
+        <li>Sunset Studio finns inte i det här läget: den serveras av <code>sunset serve</code>. Så fort en server körs på katalogen gäller scenario 2, och ett nytt <code>sunset</code> ansluter till servern.</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="n">2</span><h2>Lokal klient mot lokal server</h2></div>
+    <p class="sum">Servern lyssnar på <code>127.0.0.1:8080</code> och nås bara från den här datorn. Skalet och Sunset Studio är klienter som måste visa ett token.</p>
+    <figure class="fig"><svg viewBox="0 0 960 340" role="img" aria-label="Lokal klient mot lokal server: skalet och Sunset Studio når servern på 127.0.0.1. TLS och klientcertifikat är valfria, token krävs, kontexterna gäller." class="diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="currentColor"/></marker></defs>
+<rect x="5" y="20" width="950" height="318" rx="10" class="frame dashed"/>
+<text x="17" y="40" class="ftitle">DEN HÄR DATORN</text>
+<rect x="498" y="46" width="448" height="280" rx="8" class="box"/>
+<text x="512" y="68" class="ftitle">SERVERN · 127.0.0.1:8080</text>
+<rect x="20" y="62" width="175" height="80" rx="6" class="item"/>
+<text x="32" y="84" class="iname">Sunset Studio</text>
+<text x="32" y="102" class="cap">http://127.0.0.1:8080/</text>
+<text x="32" y="116" class="cap">du klistrar in token</text>
+<rect x="20" y="166" width="175" height="80" rx="6" class="item"/>
+<text x="32" y="188" class="iname">sunset-skal</text>
+<text x="32" y="206" class="cap">hittar servern själv</text>
+<text x="32" y="220" class="cap">och läser tokenfilen</text>
+<polyline points="195,102 212,102 212,206" class="flow" fill="none"/>
+<line x1="212" y1="206" x2="240" y2="206" class="flow" marker-end="url(#arr)"/>
+<text x="360" y="160" class="cap" text-anchor="middle">loopback</text>
+<g class="m-tls">
+<rect x="240" y="174" width="110" height="64" rx="8" class="chip opt"/>
+<text x="295.0" y="201" class="cname opt" text-anchor="middle">TLS</text>
+<text x="295.0" y="220" class="cword opt" text-anchor="middle">valfritt</text>
+<text x="295.0" y="260" class="cap" text-anchor="middle">http på loopback;</text>
+<text x="295.0" y="274" class="cap" text-anchor="middle">https om ett cert</text>
+<text x="295.0" y="288" class="cap" text-anchor="middle">finns i katalogen</text>
+</g>
+<g class="m-client">
+<rect x="370" y="174" width="110" height="64" rx="8" class="chip opt"/>
+<text x="425.0" y="201" class="cname opt" text-anchor="middle">Klient</text>
+<text x="425.0" y="220" class="cword opt" text-anchor="middle">valfritt</text>
+<text x="425.0" y="260" class="cap" text-anchor="middle">kräver TLS;</text>
+<text x="425.0" y="274" class="cap" text-anchor="middle">--require-client</text>
+<text x="425.0" y="288" class="cap" text-anchor="middle">släpper in admin</text>
+<text x="425.0" y="302" class="cap" text-anchor="middle">lokalt utan cert</text>
+</g>
+<g class="m-token">
+<rect x="520" y="174" width="110" height="64" rx="8" class="chip on"/>
+<text x="575.0" y="201" class="cname on" text-anchor="middle">Token</text>
+<text x="575.0" y="220" class="cword on" text-anchor="middle">krävs</text>
+<text x="575.0" y="260" class="cap" text-anchor="middle">admin-token: allt</text>
+<text x="575.0" y="274" class="cap" text-anchor="middle">context-token:</text>
+<text x="575.0" y="288" class="cap" text-anchor="middle">bara sina grants</text>
+</g>
+<g class="m-ctx">
+<rect x="650" y="174" width="110" height="64" rx="8" class="chip on"/>
+<text x="705.0" y="201" class="cname on" text-anchor="middle">Kontext</text>
+<text x="705.0" y="220" class="cword on" text-anchor="middle">gäller</text>
+<text x="705.0" y="260" class="cap" text-anchor="middle">grants → kontexter;</text>
+<text x="705.0" y="274" class="cap" text-anchor="middle">motorn tvingar</text>
+<text x="705.0" y="288" class="cap" text-anchor="middle">fram gränsen</text>
+</g>
+<line x1="350" y1="206" x2="370" y2="206" class="flow" marker-end="url(#arr)"/>
+<line x1="480" y1="206" x2="520" y2="206" class="flow" marker-end="url(#arr)"/>
+<line x1="630" y1="206" x2="650" y2="206" class="flow" marker-end="url(#arr)"/>
+<line x1="760" y1="206" x2="790" y2="206" class="flow" marker-end="url(#arr)"/>
+<rect x="790" y="164" width="150" height="84" rx="6" class="data"/>
+<text x="865.0" y="192" class="iname" text-anchor="middle">DATA</text>
+<text x="865.0" y="212" class="cap" text-anchor="middle">tabeller, rader</text>
+<text x="865.0" y="226" class="cap" text-anchor="middle">med kontext</text>
+</svg></figure>
+    <div class="notes">
+      <div><h3>Det som gäller</h3><ul>
+        <li><b>Token</b> krävs för allt utom <code>GET /v1/health</code>. Administratörstoken ligger i filen <code>token</code> i datakatalogen (läsbar bara för ägaren). Skalet läser den själv, i Sunset Studio klistrar du in den.</li>
+        <li><b>Context-token</b> ger bara kontexterna i sina grants. Det får inte ändra schema, kontexter eller serverns inställningar, och kan inte stoppa servern (<code>403</code>).</li>
+        <li><b>Inställningarna</b> (<code>server.conf</code>, läses när servern startar) kan läsas och ändras bara med administratörstoken: <code>SET SERVER</code> ändrar gränserna direkt och i filen, och skriver en rad i loggen. <code>listen</code>, <code>tls-cert</code>, <code>tls-key</code>, <code>insecure-http</code>, <code>require-client</code> och <code>allow-shutdown</code> nekas medan servern kör: de ändras i filen, med en omstart.</li>
+        <li>Många felaktiga token från samma adress ger <code>429</code> (utlåsning). En session hör bara till token som öppnade den.</li>
+        <li><b>TLS</b> behövs inte på loopback. Ligger ett certifikat i datakatalogen använder servern https även här.</li>
+      </ul></div>
+      <div class="no"><h3>Det som inte skyddas</h3><ul>
+        <li>Andra användare på datorn når porten. Det som stoppar dem är token och att tokenfilen bara kan läsas av ägaren.</li>
+        <li>Ett Windows-skal och en server i WSL är en dator men två system: trafiken går i klartext genom WSL:s localhost-vidarebefordran, och token är det som skyddar, som ovan. <code>-d</code> får inte peka på WSL:s datakatalog över <code>\\wsl$\...</code>: katalogens lås går inte att lita på mellan Windows och Linux.</li>
+        <li>Utan TLS är trafiken på loopback okrypterad.</li>
+        <li>Klientcertifikat kräver TLS. Utan det kan ett token inte bindas till en klient.</li>
+        <li>Med <code>--require-client</code> släpps administratörstoken in utan certifikat från den här datorn, så att skalet och Sunset Studio på servern fungerar.</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="n">3</span><h2>Fjärrklient mot server</h2></div>
+    <p class="sum">Servern ligger på en annan dator. Ditt lokala skal eller din webbläsare pratar med den över nätverket, så anslutningen måste krypteras.</p>
+    <figure class="fig"><svg viewBox="0 0 960 340" role="img" aria-label="Fjärrklient mot server: anslutningen går över nätverket och måste vara TLS. Klientcertifikat är valfritt men kan krävas, token krävs och kan bindas till klienten, kontexterna gäller." class="diagram"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="currentColor"/></marker></defs>
+<rect x="5" y="20" width="220" height="318" rx="10" class="frame dashed"/>
+<text x="17" y="40" class="ftitle">DIN DATOR</text>
+<rect x="488" y="20" width="468" height="318" rx="10" class="frame dashed"/>
+<text x="500" y="40" class="ftitle">FJÄRRDATORN · sunset serve</text>
+<rect x="20" y="62" width="175" height="80" rx="6" class="item"/>
+<text x="32" y="84" class="iname">Sunset Studio</text>
+<text x="32" y="102" class="cap">https://värd:8080/</text>
+<text x="32" y="116" class="cap">godkänn certet en gång,</text>
+<text x="32" y="130" class="cap">klistra in token</text>
+<rect x="20" y="166" width="175" height="80" rx="6" class="item"/>
+<text x="32" y="188" class="iname">sunset-skal</text>
+<text x="32" y="206" class="cap">--fingerprint, token,</text>
+<text x="32" y="220" class="cap">valfritt --cert/--key</text>
+<polyline points="195,102 212,102 212,206" class="flow" fill="none"/>
+<line x1="212" y1="206" x2="240" y2="206" class="flow" marker-end="url(#arr)"/>
+<text x="360" y="160" class="cap" text-anchor="middle">över nätverket</text>
+<g class="m-tls">
+<rect x="240" y="174" width="110" height="64" rx="8" class="chip on"/>
+<text x="295.0" y="201" class="cname on" text-anchor="middle">TLS</text>
+<text x="295.0" y="220" class="cword on" text-anchor="middle">krävs</text>
+<text x="295.0" y="260" class="cap" text-anchor="middle">https; klienten</text>
+<text x="295.0" y="274" class="cap" text-anchor="middle">låser serverns</text>
+<text x="295.0" y="288" class="cap" text-anchor="middle">avtryck (pin)</text>
+</g>
+<g class="m-client">
+<rect x="370" y="174" width="110" height="64" rx="8" class="chip opt"/>
+<text x="425.0" y="201" class="cname opt" text-anchor="middle">Klient</text>
+<text x="425.0" y="220" class="cword opt" text-anchor="middle">valfritt</text>
+<text x="425.0" y="260" class="cap" text-anchor="middle">registrerat cert;</text>
+<text x="425.0" y="274" class="cap" text-anchor="middle">token kan bindas;</text>
+<text x="425.0" y="288" class="cap" text-anchor="middle">--require-client</text>
+<text x="425.0" y="302" class="cap" text-anchor="middle">gör det till krav</text>
+</g>
+<g class="m-token">
+<rect x="520" y="174" width="110" height="64" rx="8" class="chip on"/>
+<text x="575.0" y="201" class="cname on" text-anchor="middle">Token</text>
+<text x="575.0" y="220" class="cword on" text-anchor="middle">krävs</text>
+<text x="575.0" y="260" class="cap" text-anchor="middle">context-token:</text>
+<text x="575.0" y="274" class="cap" text-anchor="middle">bara sina grants</text>
+<text x="575.0" y="288" class="cap" text-anchor="middle">bundet token:</text>
+<text x="575.0" y="302" class="cap" text-anchor="middle">kräver klientcert</text>
+</g>
+<g class="m-ctx">
+<rect x="650" y="174" width="110" height="64" rx="8" class="chip on"/>
+<text x="705.0" y="201" class="cname on" text-anchor="middle">Kontext</text>
+<text x="705.0" y="220" class="cword on" text-anchor="middle">gäller</text>
+<text x="705.0" y="260" class="cap" text-anchor="middle">grants → kontexter;</text>
+<text x="705.0" y="274" class="cap" text-anchor="middle">motorn tvingar</text>
+<text x="705.0" y="288" class="cap" text-anchor="middle">fram gränsen</text>
+</g>
+<line x1="350" y1="206" x2="370" y2="206" class="flow" marker-end="url(#arr)"/>
+<line x1="480" y1="206" x2="520" y2="206" class="flow" marker-end="url(#arr)"/>
+<line x1="630" y1="206" x2="650" y2="206" class="flow" marker-end="url(#arr)"/>
+<line x1="760" y1="206" x2="790" y2="206" class="flow" marker-end="url(#arr)"/>
+<rect x="790" y="164" width="150" height="84" rx="6" class="data"/>
+<text x="865.0" y="192" class="iname" text-anchor="middle">DATA</text>
+<text x="865.0" y="212" class="cap" text-anchor="middle">tabeller, rader</text>
+<text x="865.0" y="226" class="cap" text-anchor="middle">med kontext</text>
+</svg></figure>
+    <div class="notes">
+      <div><h3>Det som gäller</h3><ul>
+        <li><b>TLS</b> krävs om servern lyssnar utanför sin egen dator. Certifikatet är självsignerat (<code>sunset cert init</code>) och klienten kontrollerar bara avtrycket, som SSH:s known_hosts. Fel avtryck: klienten vägrar och skickar aldrig token.</li>
+        <li><b>Token</b> går krypterat. Ett context-token kan ha utgångstid och vara bundet till en klient. Ett utfärdar-token delar bara ut context-token inom ett tak och kan inte läsa data.</li>
+        <li><b>Klient</b> (<code>sunset client new</code>): ett bundet token fungerar bara på en anslutning som visar klientens certifikat. Annars blir det <code>401</code>, och felet räknas mot utlåsningen. <code>client remove</code> stoppar token och sessioner inom en sekund.</li>
+        <li><b>Inställningarna</b> kan inte användas för att öppna servern: en prompt som nås över nätverket kan inte ändra adressen, krypteringen, <code>require-client</code> eller <code>allow-shutdown</code> (bara filen och en omstart gör det), och bara administratörstoken läser eller ändrar gränserna.</li>
+        <li><code>--require-client</code>: varje anslutning måste visa ett registrerat certifikat och varje token måste vara bundet. Administratörstoken tas emot utan certifikat bara från serverdatorn själv.</li>
+      </ul></div>
+      <div class="no"><h3>Det som inte skyddas</h3><ul>
+        <li>Ett obundet token som läcker fungerar från vilken dator som helst.</li>
+        <li>Bryts klientdatorn upp får angriparen både nyckeln och token. Bindningen skyddar mot ett läckt token, inte mot en övertagen klient.</li>
+        <li>En webbläsare måste ha certifikatet installerat för att använda ett bundet token. Sunset Studio används därför mest med ett obundet token, eller från serverdatorn.</li>
+        <li><code>--insecure-http</code> på ett nät du litar på: token och data går i klartext.</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Lagren i de tre lägena</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Lager</th><th>1 · Lokal sunset</th><th>2 · Lokal klient och server</th><th>3 · Fjärrklient och server</th></tr></thead>
+        <tbody>
+          <tr class="l-tls"><th>TLS</th>
+            <td><span class="s off">används inte</span><span class="d">ingen anslutning</span></td>
+            <td><span class="s opt">valfritt</span><span class="d">http på loopback</span></td>
+            <td><span class="s on">krävs</span><span class="d">eller <code>--insecure-http</code> på ett betrott nät</span></td></tr>
+          <tr class="l-client"><th>Klient (mTLS)</th>
+            <td><span class="s off">används inte</span></td>
+            <td><span class="s opt">valfritt</span><span class="d">kräver TLS</span></td>
+            <td><span class="s opt">valfritt</span><span class="d"><code>--require-client</code> gör det till krav</span></td></tr>
+          <tr class="l-token"><th>Token</th>
+            <td><span class="s off">används inte</span><span class="d">skalet är administratör</span></td>
+            <td><span class="s on">krävs</span><span class="d">administratörs- eller context-token</span></td>
+            <td><span class="s on">krävs</span><span class="d">administratörs-, context- eller utfärdar-token, kan bindas till en klient</span></td></tr>
+          <tr class="l-ctx"><th>Kontext</th>
+            <td><span class="s opt">valfritt</span><span class="d">börjar i <code>ALL</code>, ingen spärr</span></td>
+            <td><span class="s on">gäller</span><span class="d">för context-token, motorn tvingar fram det</span></td>
+            <td><span class="s on">gäller</span><span class="d">för context-token, motorn tvingar fram det</span></td></tr>
+          <tr><th>Sunset Studio</th>
+            <td><span class="s off">finns inte</span><span class="d">kräver en server</span></td>
+            <td><span class="d"><code>http://127.0.0.1:8080/</code>, klistra in token</span></td>
+            <td><span class="d"><code>https://värd:8080/</code>, godkänn certifikatet, klistra in token. Ett bundet token kräver installerat certifikat.</span></td></tr>
+          <tr><th>Det som skyddar datan</th>
+            <td><span class="d">användarkontot och filrättigheterna</span></td>
+            <td><span class="d">token, och att bara den här datorn når porten</span></td>
+            <td><span class="d">TLS och token, helst bundet till klientens certifikat</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>Bygger på README-avsnitten Running as a server, Encryption (TLS), Context tokens och Registered clients, samt docs/contexts.md.</footer>
+  <p class="docver">
+<!-- sunset-version:begin -->
+sunset 0.1.0
+<!-- sunset-version:end -->
+  &middot; bygget av ett program: <code>sunset --version</code>, eller längst ner i Sunset Studio.</p>
+</div>
+</body>
+</html>
