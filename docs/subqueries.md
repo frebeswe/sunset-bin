@@ -392,7 +392,7 @@ way, so its `ROW_CONTEXT` and its joins follow its rows.
 
 - `ANY`, `ALL` and `SOME` (`x > ALL (SELECT ...)`: `> (SELECT MAX(...))` and `EXISTS` say the same), a row of values
   `(a, b) IN (SELECT ...)`, `INTERSECT ALL` and `EXCEPT ALL`.
-- `WITH RECURSIVE`. `WITH` itself, a name for a query, is in `docs/with.md`.
+- `WITH` itself, a name for a query, and `WITH RECURSIVE` are in `docs/with.md`.
 - `LATERAL` (a `SELECT` as a table that uses the tables before it).
 - Merging a `SELECT` as a table into the outer statement, as a view is merged.
 - A value sub-query with `LIMIT` (`ORDER BY d DESC LIMIT 1`: the last of each key), `GROUP BY` or `HAVING` made into one

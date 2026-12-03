@@ -40,7 +40,7 @@ every setting. The design documents explain what the reference does not.
 | [grouping.md](grouping.md) | Aggregates, `GROUP BY` and `HAVING`, `DISTINCT`, and `IN (a, b, c)`. |
 | [joins.md](joins.md) | The five kinds of join, how the joined rows are found, and the rule that decides which rows of different contexts are joined. |
 | [subqueries.md](subqueries.md) | Sub-queries as values, `IN` and `EXISTS`, a `SELECT` as a table, `UNION`, `INTERSECT` and `EXCEPT`, and how a sub-query that uses the outer row is made into one read. |
-| [with.md](with.md) | `WITH`: a name for a query, where a name is known, how the parser puts its query in the place of the name, how the limits count each use, and what is left out (recursion, a column list, sharing a result). |
+| [with.md](with.md) | `WITH`: a name for a query, where a name is known, how the parser puts its query in the place of the name, how the limits count each use, `WITH RECURSIVE` (what the parts can be, how it is run, its limits), and what is left out (sharing a result). |
 | [lists-and-foreign-keys.md](lists-and-foreign-keys.md) | Lookup lists (type, order, the blank, when a value is checked, changing and renaming a list, reading one) and foreign keys (what they refer to, the check of a row, `DELETE` and the cascade, the key of a row that is referred to, the index, transactions). |
 | [views.md](views.md) | Views, how they are run and merged into the statement that reads them, and what happens when what they read is changed. |
 | [writable-views.md](writable-views.md) | Writing through a view, `WITH CHECK OPTION`, and editing the rows of a view in Sunset Studio. |

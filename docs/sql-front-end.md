@@ -216,8 +216,9 @@ the stack from being used up by a long chain such as `a + b + c + ...`.
   is short; a cache of trees would need a copy of each tree for each use, since binding changes it.
 - **A tree that keeps the places of its nodes**, so that an error of the engine could point at a word.
 - **Several statements in one request** to the server (the shell and a script cut them first).
-- **Recursive queries** (`WITH RECURSIVE`). `WITH` itself is a name that the parser puts in the tree as a `SELECT` as a table
-  where it is used (`docs/with.md`, section 3.1).
+- **Sharing the rows of a name** between its uses. `WITH` is a name that the parser puts in the tree as a `SELECT` as a table
+  where it is used (`docs/with.md`, section 3.1), and a recursion is one such name that the engine runs again and again
+  (`docs/with.md`, section 4).
 
 ## 9. Tests
 

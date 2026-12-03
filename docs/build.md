@@ -155,6 +155,21 @@ The Linux program is linked dynamically with the system's C library, which is no
   the checksums of the two in `SHA256SUMS`; the zip of Linux keeps the permission to run. The files go to `build/release-zips`, not
   into the repository of programs, and nothing is uploaded: a release is made on GitHub by whoever owns the repository.
 
+`make release-all` does the two in one command, `make publish-bin` and then `make release-zips`, and says what is left for a person: to commit and
+push the repository of programs, and to make the release on GitHub with the zips (and a tag, `v` and the version and the build, as the zips
+are named). It needs a committed tree, as `make publish-bin` does, and it commits, pushes and uploads nothing.
+
+### 7.2 The test server on Malta
+
+`make install-malta` (`tools/install-malta.sh`) builds the release program for this machine and installs it on the test server on Malta, where the
+programs are kept as `/srv/sunset/releases/VERSION-BUILD`, `current` points to the one that runs, the data is in `data` and the program
+runs as the user service `sunset` of the account that owns the directory. The script copies the program (and checks its `sha256`), stops
+the service, keeps a copy of the data in `backup` (the five last are kept), points `current` to the new program, starts the service, and asks
+the server for its version (`GET /v1/health`, `docs/remote.md`). If the server does not answer with the build that was made, `current` is
+pointed back to the old program and the service is started again, and the script fails. The tree need not be committed: a build with changes is
+named `-dirty`, which is what a test server is for. `MALTA_HOST` (an alias of `~/.ssh/config`, `malta-automan`), `MALTA_DIR` (`/srv/sunset`) and
+`MALTA_URL` (the address of the server as the server itself sees it, `https://127.0.0.1:8443`) say where.
+
 ## 8. Decisions
 
 | Question | Decision | Why |
