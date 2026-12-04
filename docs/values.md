@@ -23,7 +23,7 @@ same answer except where it asks for a time, a random number or a counter.
 ## 2. The values
 
 A value is written as a word, `NOW`, or as a call, `NOW()` or `RANDOM_INT(1, 6)`. **A bare word is a column first**: a table that has a column
-called `user` keeps it, and `USER()` with parentheses is the value. The names are case insensitive and are not reserved words (`DATABASE` is one for another reason).
+called `token_label` keeps it, and `TOKEN_LABEL()` with parentheses is the value. The names are case insensitive and are not reserved words (`DATABASE` is one for another reason).
 
 | Value | Gives |
 |---|---|
@@ -54,7 +54,7 @@ called `user` keeps it, and `USER()` with parentheses is the value. The names ar
 | `CLIENT_IP` | a `TEXT`: the address that the client connects from (`NULL` in the shell on its own computer, which is no connection) |
 | `CLIENT_ID` | a `TEXT`: the name of the client: the registered client of its certificate, or else the name that it gave when it logged in |
 | `TOKEN_ID` | a `TEXT`: the id of the token that opened the session (`admin` for the administrator token) |
-| `USER` | a `TEXT`: the label of that token, or its id if it has none |
+| `TOKEN_LABEL` | a `TEXT`: the label of that token, or its id if it has none |
 | `SESSION_ID` | an `INT`: the number of the session (`NULL` without one) |
 | `SERVER_VERSION` | a `TEXT`: the version of sunset |
 
@@ -163,7 +163,7 @@ CREATE TABLE task (
     title      TEXT NOT NULL,
     version    INT NOT NULL DEFAULT VERSION ON UPDATE VERSION,   -- 1, then 2, 3 ... at each change
     updated    DATE DEFAULT NOW ON UPDATE NOW,
-    updated_by TEXT DEFAULT USER ON UPDATE USER,
+    updated_by TEXT DEFAULT TOKEN_LABEL ON UPDATE TOKEN_LABEL,
     edits      INT DEFAULT 0 ON UPDATE edits + 1                 -- an expression of the row
 );
 ALTER TABLE task ALTER COLUMN updated SET ON UPDATE NOW;         -- or DROP ON UPDATE
@@ -171,7 +171,7 @@ ALTER TABLE task ALTER COLUMN updated SET ON UPDATE NOW;         -- or DROP ON U
 UPDATE task SET title = 'new' WHERE id = 1 AND version = 3;      -- 0 rows if someone got there first
 ```
 
-- **The rule is an expression** of the values (`NOW`, `USER`, `CLIENT_ID`, `GUID` ...) and of the columns of the row, which have the values
+- **The rule is an expression** of the values (`NOW`, `TOKEN_LABEL`, `CLIENT_ID`, `GUID` ...) and of the columns of the row, which have the values
   that they had *before* the `UPDATE`, as in a `SET` (`edits + 1` is the old number plus one). `IDENTITY`, `SEQUENCE`, `COPY` and `DEFAULT`
   cannot be in it.
 - **`VERSION`** as the whole rule is the column plus one (`NULL` becomes 1). It is the value that tells whether a row has changed since it was
@@ -195,7 +195,7 @@ UPDATE task SET title = 'new' WHERE id = 1 AND version = 3;      -- 0 rows if so
 | Question | Decision | Why |
 |---|---|---|
 | Where values are made | in the database, in any expression, as a `DEFAULT` and as an `ON UPDATE` rule | every client gets the same value, and it is right when clients write at once |
-| A word or a call | both, and a bare word is a column first | a table that has a column called `user` keeps it, and the parentheses always mean the value |
+| A word or a call | both, and a bare word is a column first | a table that has a column called `token_label` keeps it, and the parentheses always mean the value |
 | `NOW` | one moment, in milliseconds, for the whole statement | the rows of one statement agree, and a condition on it can use an index |
 | What is worked out once | the time and calendar values, the fixed ones, and who and where | they cannot differ between two rows of a statement |
 | Ids | several kinds: random (`GUID`, `TOKEN`, `SHORT_ID`) and in time order (`UUID_V7`, `ULID`, `SNOWFLAKE`) | a key that sorts in the order of writing, and a key that cannot be guessed, are different needs |

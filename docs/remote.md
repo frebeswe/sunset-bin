@@ -197,14 +197,14 @@ HTTP/1.1 with JSON, implemented in sunset itself. TLS is described in section 7.
 | Request | Meaning |
 |---|---|
 | `GET /` | Sunset Studio (one page, built into the program). |
-| `GET /v1/health` | `{"status":"ok","version":"…","build":"build 0a8c345, last change …","license":"Copyright (C) …\nLicense: …"}`. No token needed. |
-| `POST /v1/sessions` | Log in. Body `{"client":"alice-laptop"}`. Answer `{"session":"…","expires_in":60,"context":"…","mode":"write","admin":true,"platform":"Linux"}`: `platform` is the operating system of the server (`Linux`, `Windows`), which the shell and Sunset Studio show; the context fields are in `docs/contexts.md`, section 5. |
+| `GET /v1/health` | `{"status":"ok","version":"…","build":"build 0a8c345, last change …, built …","license":"Copyright (C) …\nLicense: …"}`. No token needed. |
+| `POST /v1/sessions` | Log in. Body `{"client":"alice-laptop"}`. Answer `{"session":"…","expires_in":60,"context":"…","mode":"write","admin":true,"platform":"Linux","host":"malta"}`: `platform` is the operating system of the server (`Linux`, `Windows`) and `host` the name of its computer, which the shell and Sunset Studio show (the address that a client used can be a tunnel to another computer; the name says which one). `SHOW INFO` gives the same and more as a statement; the context fields are in `docs/contexts.md`, section 5. |
 | `DELETE /v1/sessions/{id}` | Log out; releases the locks of the session. |
 | `POST /v1/sessions/{id}/ping` | Keep the session alive. |
 | `GET /v1/sessions/{id}/contexts` | The contexts that the session can switch to (`docs/contexts.md`, section 5). |
 | `POST /v1/execute` | Run one statement. |
 | `GET /v1/help` | `{"sql":"…","topics":[…]}`: the SQL of the program, as all of the text of `help all` in the shell and as topics (`name`, `title`, `summary`, `intro`, and `entries` of `syntax`, `label`, `note`). `?topic=lists&width=80` gives `{"text":"…","found":true}`: what `help lists` writes in the shell, broken at that width (20 to 200; a word that is not a topic is looked for). |
-| `POST /v1/prompt/split` | `{"pending": "…", "line": "…"}` → `{"statements": [...], "pending": "…"}`: a line typed in the Prompt of Sunset Studio, added to the statement being typed as the shell does it (a line that is a whole statement gets its `;`, a `\` at the end goes on), and the statements that are whole. |
+| `POST /v1/prompt/split` | `{"pending": "…", "line": "…"}` → `{"statements": [...], "pending": "…"}`: a line typed in the Shell of Sunset Studio, added to the statement being typed as the shell does it (a line that is a whole statement gets its `;`, a `\` at the end goes on), and the statements that are whole. |
 | `POST /v1/prompt/complete` | `{"database": "shop", "pending": "…", "line": "…", "pos": 17}` → `{"from": 14, "replace": "product "}` or `{"replace": null}`: what Tab does at `pos` (in characters) of the line, as in the shell, with the names that the session sees. Needs the session. |
 | `GET`, `POST`, `DELETE /v1/tokens`, `POST /v1/contexts` | Tokens and contexts (`docs/contexts.md`, section 4.3). |
 
@@ -213,7 +213,7 @@ Everything except `/`, `/v1/health` and the assets of Sunset Studio needs the he
 
 A session knows where it comes from, and a statement can ask for it as a value (README, "Values that sunset makes"):
 `CLIENT_IP` is the address that the session was opened from, `CLIENT_ID` the registered client of its certificate or else the
-name that it gave at login, `TOKEN_ID` the id of its token (`admin` for the administrator) and `USER` the label of the token.
+name that it gave at login, `TOKEN_ID` the id of its token (`admin` for the administrator) and `TOKEN_LABEL` the label of the token.
 They can be the `DEFAULT` of a column, to keep who wrote a row.
 
 ### 5.2 Execute
@@ -716,7 +716,7 @@ client already has, so `format csv` needs no extra request.
 - While the editor waits for keys it sends a ping every 20 seconds (it looks every 5 seconds).
 - `LOCK` and `UNLOCK` are plain SQL, sent like the rest.
 - Ctrl-C while a request waits for a lock cancels the wait: the connection is closed, and the server forgets the request.
-- `-c`, `-f` and pipes work the same way. The banner and `version` show the platform of the shell and of the server.
+- `-c`, `-f` and pipes work the same way. The banner and `version` show the platform of the shell and the name and platform of the computer of the server; `SHOW INFO` asks where the shell is (the computer, the program, the database, the context and the session).
 
 ### 9.2 Finding the server
 
@@ -742,9 +742,9 @@ logs in when the token is entered, pings while the page is open, and its session
 its requests go one after the other, since a session may have one request in flight.
 
 - **The layout.** Before the login only the login box is shown. Once logged in, the **STATEMENTS – SQL • DDL • DML** frame fills the
-  width that is left, with **Help** and the **Prompt** (the shell in the page) as palettes on the right, open when the window is at least
-  1 100 px wide; **Trace** (the statements that the page sends) takes the place of the Prompt when it is opened. The header shows the
-  context and the platform of the server (`Linux server`).
+  width that is left, with **Help** and the **Shell** (the command line of sunset in the page) as palettes on the right, open when the window is at least
+  1 100 px wide; **Trace** (the statements that the page sends) takes the place of the Shell when it is opened. The header shows the
+  context and the computer of the server with its platform (`malta · Linux`; the name of the page address alone can be a tunnel).
 - **Inside the frame** come the databases, then the groups **Tables**, **Lists** and **Views**, each with its chips and its `+ New table`,
   `+ New list` or `+ New view`, and the box **Join on click**. A click on a chip chooses it and writes a `SELECT` of it in the SQL editor;
   with **Join on click** ticked it joins it to the `SELECT` that is there (`docs/joins.md`, section 6). Below are the tabs:

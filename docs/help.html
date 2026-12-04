@@ -437,14 +437,14 @@ SHUTDOWN;             -- stop the database (a server needs --allow-shutdown)</pr
     </table></div>
     <p>An interval is a list of numbers with units: <code>'10 days'</code>, <code>'2 hours 30 minutes'</code>, <code>'1 year 2 months'</code>, <code>'-3 days'</code>. The units are year, month, week, day, hour, minute, second, millisecond and microsecond. Months are calendar months: 31 January plus one month is 28 (or 29) February.</p>
     <h3>The values that sunset makes</h3>
-    <p>Use them in any expression (<code>UPDATE t SET changed = NOW</code>, <code>WHERE created &gt;= TODAY - 7</code>) and as a <code>DEFAULT</code>. A bare word is a column first, so a table with a column called <code>user</code> keeps it; <code>USER()</code> with the parentheses is always the value.</p>
+    <p>Use them in any expression (<code>UPDATE t SET changed = NOW</code>, <code>WHERE created &gt;= TODAY - 7</code>) and as a <code>DEFAULT</code>. A bare word is a column first, so a table with a column called <code>user</code> keeps it; <code>TOKEN_LABEL()</code> with the parentheses is always the value.</p>
     <div class="tablewrap"><table>
       <thead><tr><th>Group</th><th>Values</th></tr></thead>
       <tbody>
         <tr><td>time</td><td><code>NOW</code> (one moment in a statement), <code>TODAY</code>, <code>YESTERDAY</code>, <code>TOMORROW</code>, <code>EPOCH</code>, <code>START_OF_WEEK</code>, <code>NEXT_WEEK</code>, <code>START_OF_MONTH</code>, <code>END_OF_MONTH</code>, <code>START_OF_YEAR</code> (all <code>DATE</code>), <code>CURRENT_YEAR</code>, <code>CURRENT_QUARTER</code>, <code>CURRENT_MONTH</code>, <code>CURRENT_DAY</code>, <code>UNIX_TIME</code> (<code>INT</code>)</td></tr>
         <tr><td>ids</td><td><code>GUID</code>, <code>UUID_V7</code> (sorts by time), <code>ULID</code>, <code>SHORT_ID</code>, <code>TOKEN</code>, <code>RANDOM_TEXT(n)</code>, <code>SNOWFLAKE</code> (an <code>INT</code> that grows), <code>IDENTITY</code>, <code>SEQUENCE</code> (counters) and <code>VERSION</code></td></tr>
         <tr><td>numbers and text</td><td><code>RANDOM</code>, <code>RANDOM_INT</code>, <code>RANDOM_INT(max)</code>, <code>RANDOM_INT(min, max)</code>, <code>ZERO</code>, <code>ONE</code>, <code>EMPTY</code>, <code>BLANK</code>, <code>COPY(column)</code></td></tr>
-        <tr><td>who and where</td><td><code>HOSTNAME</code>, <code>DATABASE</code>, <code>CONTEXT</code>, <code>CLIENT_IP</code>, <code>CLIENT_ID</code>, <code>TOKEN_ID</code>, <code>USER</code>, <code>SESSION_ID</code>, <code>SERVER_VERSION</code></td></tr>
+        <tr><td>who and where</td><td><code>HOSTNAME</code>, <code>DATABASE</code>, <code>CONTEXT</code>, <code>CLIENT_IP</code>, <code>CLIENT_ID</code>, <code>TOKEN_ID</code>, <code>TOKEN_LABEL</code>, <code>SESSION_ID</code>, <code>SERVER_VERSION</code></td></tr>
       </tbody>
     </table></div>
     <h3>ON UPDATE</h3>
@@ -454,7 +454,7 @@ SHUTDOWN;             -- stop the database (a server needs --allow-shutdown)</pr
     title      TEXT NOT NULL,
     version    INT NOT NULL DEFAULT VERSION ON UPDATE VERSION,  -- 1, then 2, 3 ...
     updated    DATE DEFAULT NOW ON UPDATE NOW,
-    updated_by TEXT DEFAULT USER ON UPDATE USER,
+    updated_by TEXT DEFAULT TOKEN_LABEL ON UPDATE TOKEN_LABEL,
     edits      INT DEFAULT 0 ON UPDATE edits + 1
 );
 ALTER TABLE task ALTER COLUMN updated SET ON UPDATE NOW;       -- or DROP ON UPDATE

@@ -76,7 +76,7 @@ an expression, `EX_SUBQ`, that holds a `Stmt` of its own.
 ### 3.2 Expressions
 
 An expression is a tree of `Expr` nodes: a literal, a column (with the table or alias in front, `o.id`), a parameter, `NOT`, a sign, a
-binary operator, `IS [NOT] NULL`, `IN (...)`, a sub-query, a value that sunset makes (`NOW`, `GUID`, `USER`; `docs/values.md`), a function
+binary operator, `IS [NOT] NULL`, `IN (...)`, a sub-query, a value that sunset makes (`NOW`, `GUID`, `TOKEN_LABEL`; `docs/values.md`), a function
 (`docs/functions.md`), `CASE`, `CAST`, an interval and an aggregate. The parser has one function for each level of binding, from the
 weakest to the strongest:
 

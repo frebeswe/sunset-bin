@@ -174,6 +174,43 @@ back on the old build, with its data, a few seconds after the new program failed
 named `-dirty`, which is what a test server is for. `MALTA_HOST` (an alias of `~/.ssh/config`, `malta-automan`), `MALTA_DIR` (`/srv/sunset`) and
 `MALTA_URL` (the address of the server as the server itself sees it, `https://127.0.0.1:8443`) say where.
 
+### 7.3 Every server at once
+
+When the core changes, every program that runs as a server has to be replaced. `make upgrade-all` (`tools/upgrade-all.sh`) builds the release
+program and asks each server which build it runs: the user service on this computer (`sunset-bitvavo.service`, `GET /v1/health` on
+`127.0.0.1:48080`), the test server on Malta and the server of the PAPER runtime on Malta (both through `ssh`, since the second listens only
+on the loopback of Malta). It shows a table, and any other `sunset serve` on this computer, with the build that its process runs
+(`/proc/PID/exe`, so a program that was replaced on disk while it ran is shown with the old build). That is all that happens without
+`YES=1`.
+
+`make upgrade-all YES=1` upgrades the servers that run another build, in the order local, test server, PAPER server, and stops at the first
+failure:
+
+- **local**: the program in `~/.local/bin` is replaced (the old one kept as `sunset.prev`), the unit is restarted, and the old program is put
+  back if the server does not answer with the new build;
+- **test server**: `tools/install-malta.sh` (section 7.2);
+- **PAPER server**: the program is copied and checked, the unit is stopped, and the units that require it stop with it (the trading
+  agents, the collector and the dashboard: systemd stops what requires a unit that stops). The program is replaced, the old one kept as `bin/sunset.prev`, the
+  unit and the units that ran are started, and the build is asked for. If it does not answer as the new build, the old program is put back.
+  `PAPER_BACKUP=1` also keeps a copy of the data in `backups/` while the runtime is stopped.
+
+The programs of this computer are in the table too, because they are what a person types:
+
+- **shell**: the program in `~/.local/bin`. The upgrade of the local server replaces it, so it lags only if it was installed by hand or the
+  server is not run from it; then it is replaced by a rename (the same way).
+- **windows**: `sunset.exe` in `WIN_DEST` (default `/mnt/c/sunset`, the Windows installation directory; `WIN_DEST=` leaves it out). Its build is
+  read by running it through WSL. It is built and copied by `make OS=windows MODE=release`, which also deals with one that runs: that one is
+  renamed to `sunset-old-N.exe` and keeps running, so a shell that was open has to be closed and started again to get the new one.
+  If the file is still the old build afterwards, the run says so (`make windows STOP=1` stops the running ones first).
+
+`ONLY="paper"` (or `ONLY="local prod shell windows"`) limits what is upgraded, and `UPGRADE_EXE` is a program to put in instead of building one, to try the way back
+with a program that does not run. Both ways back were tried on throw-away services (a server and a unit that requires it, on this computer and
+on Malta) with such a program: the old program was back, answering, and the unit that requires the server was running again. The same run
+on the real servers has not been made yet.
+
+Other servers of this computer (a person's own, started by hand) are shown and never restarted. A tree with changes that are not committed
+is not put into any server without `ALLOW_DIRTY=1`: what runs in production has to be a commit that can be built again.
+
 ## 8. Decisions
 
 | Question | Decision | Why |
@@ -192,6 +229,7 @@ named `-dirty`, which is what a test server is for. `MALTA_HOST` (an alias of `~
 | Build information | the commit, `-dirty`, and the time of the newest file | the commit alone does not say whether the tree was changed |
 | The page and the demo | compiled in as arrays by a script that needs only `od` and `awk` | one file, and no generator to install |
 | Which tests run where | `make test` everywhere; browser, crash and benchmark on request | the ones that need Firefox, `SIGKILL` or a quiet machine cannot be run by everyone |
+| Upgrading the servers | one command that looks first and changes only with `YES=1`; servers that are somebody's own are shown, never restarted; a build with uncommitted changes needs `ALLOW_DIRTY=1` | the PAPER server is a live runtime, and what restarts it is a decision, not a side effect |
 | Install | a copy of one file, with no step that needs root | a program that can be put anywhere and replaced by copying |
 | Programs for download | `make publish-bin` fills a separate directory; it refuses a tree that is not committed, and does not commit or push | the programs must be buildable from the commit they name, and what is published is the owner's decision |
 | Licence | the GNU Affero General Public License, version 3 or any later version, in `LICENSE`, with a notice at the top of every source file, shipped with the programs together with that of Mbed TLS | a program that runs as a server asks for the source to follow it; Mbed TLS may be used under Apache-2.0, which allows that |

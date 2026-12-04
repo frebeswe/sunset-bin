@@ -71,12 +71,12 @@ a frame, since the browser refuses.
 Every request is `fetch` to the same server, with the token as a bearer and, after the login, the session in a header (`call` in the page).
 
 - **Login.** `POST /v1/sessions` with the token gives a session, the context it starts in, whether it may write there, whether it is the administrator, the
-  database that the token is tied to and the platform of the server. The page then **pings** the session every 20 seconds (`/v1/sessions/{id}/ping`),
+  database that the token is tied to, and the name and the platform of the computer of the server. The page then **pings** the session every 20 seconds (`/v1/sessions/{id}/ping`),
   so that it stays while the page is open.
 - **One request at a time.** A session may have one request in flight, so the page puts every statement in a **chain** of promises, and the next is
   sent when the last has been answered. A statement that the page runs by itself in the background (the locks, every five seconds) is marked quiet:
   it does not disable *Run* and does not refresh the locks again. Where a call to the server is not a statement but uses the session (the
-  completion of the Prompt), it is put in the same chain.
+  completion of the Shell), it is put in the same chain.
 - **A session that ended** (the server forgot it, or was restarted) is answered with `no_session` to the ping, and the page logs in again, says that the new session has
   none of the locks of the old one, and goes back to the context where the person was, as the shell does (`docs/shell.md`, section 2.1). A connection that is lost is tried again.
 - **A transaction** is shown by a header of every answer to a statement (`X-Sunset-Transaction: open`), so the page knows without asking, and shows the bar of the open
@@ -90,9 +90,9 @@ Every request is `fetch` to the same server, with the token as a bearer and, aft
 ## 5. The page
 
 **The layout.** Before the login only the login box is shown. After it comes the **Statements** frame: the databases, the groups **Tables**,
-**Lists** and **Views** as chips, and the tabs **SQL editor**, **Definition** and **DDL info**. Beside it are **palettes**: **Help**, the **Prompt** and **Trace**, in
+**Lists** and **Views** as chips, and the tabs **SQL editor**, **Definition** and **DDL info**. Beside it are **palettes**: **Help**, the **Shell** and **Trace**, in
 the colours of a terminal, on the right of the page when the window is at least 1 100 px wide (the page leaves room for them), and on top of it
-when it is narrower. The header shows the context and the platform of the server. What each tab and form does is in `docs/remote.md`, section 9.3.
+when it is narrower. The header shows the context and the computer of the server (its name and platform; `SHOW INFO` in the SQL editor tells more). What each tab and form does is in `docs/remote.md`, section 9.3.
 
 **Results.** An answer is fetched whole (the server limits its size, `docs/remote.md`, section 5.4) and the page draws it **15 rows to a page**, with
 First, Previous, Next and Last. The paging is done in the page, from the rows that it has, so turning a page asks for nothing. The other formats (`csv`, `json`, `jsonl`, `yaml`, `xml`) are asked for from the server and shown as the text they are.
@@ -110,12 +110,12 @@ statement that makes or drops a database or a context makes the page read the li
 
 ## 6. The shell in the page
 
-The **Prompt** is the shell in a palette. A person gets the prompt of the shell (`sunset(shop*@acme/sales, read)>`), Enter that runs a statement that is complete or goes on
+The **Shell** is the command line of sunset in a palette. A person gets the prompt of the shell (`sunset(shop*@acme/sales, read)>`), Enter that runs a statement that is complete or goes on
 on the next line, Tab that completes, the arrows for what was typed before, `help`, `format` and `set`, and the history of the session of the page. It is **not a second
 implementation**: what is typed is cut into statements by the code of the shell in the server (`POST /v1/prompt/split`, which does what `sql_pending_add`
 does) and completed by it (`POST /v1/prompt/complete`, with the names that the session sees; a `backend_session` of the engine answers, `docs/shell.md`, section 1),
 so the page and the shell never disagree about where a statement ends or what a Tab gives. The statements run in the **session of the page**, so the page and the
-Prompt are in the same database, context and transaction, and what the page changes of them (a database, a context, a transaction) is written in the Prompt as the command that
+Shell are in the same database, context and transaction, and what the page changes of them (a database, a context, a transaction) is written in the Shell as the command that
 does it.
 
 The **Help** palette shows the help of the shell (`GET /v1/help`) with a search; it is the same topics and the same words as `help` (`docs/shell.md`, section 5).
@@ -158,7 +158,7 @@ The **Help** palette shows the help of the shell (`GET /v1/help`) with a search;
 3. **The page in a browser.** `make browser-test` (`tests/browser/console_test.py`) starts a real `sunset serve` and drives headless Firefox through
    `geckodriver`, with a small WebDriver client of its own (`tests/browser/webdriver.py`, no Python packages). It runs more than five hundred checks: the login
    and the policy (a script that the policy blocks fails here), tables, lists and views as chips, the tabs and the palettes, the locks and the editing of cells, a new row and a delete, the
-   designer of a table, a statement that waits for a lock and is cancelled, the contexts and the breadcrumb, a transaction and its bar, the Prompt and its Tab, the
+   designer of a table, a statement that waits for a lock and is cancelled, the contexts and the breadcrumb, a transaction and its bar, the Shell and its Tab, the
    help and its search, the themes, and a session that is replaced. It is not part of `make test`, because it needs Firefox and `geckodriver`.
 4. **The server side.** The endpoints that the page uses are tested with the rest of the API (`tests/test_api.c`, `tests/test_server.c`, `docs/remote.md`, section 12), and the
    fuzz test sends damaged requests to them.
