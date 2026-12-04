@@ -60,8 +60,9 @@ The format of the files is little endian throughout. A database can hold as much
 
 ## 3. A database is its text files
 
-`catalog`, `contexts`, `lists` and `views` define a database completely: the tables, columns, keys, indexes, foreign keys, shared
-tables, contexts, lookup lists and views, and the level of transactions. The `.tbl` files only hold the rows. So a directory with
+`catalog` and `contexts` define a database completely: the tables, columns, keys, indexes, foreign keys, shared
+tables, lookup lists with their values and views, and the level of transactions are in the catalog, and the contexts in `contexts`.
+The `.tbl` files only hold the rows. So a directory with
 just the text files, copied from another database or written by hand, opens as the same database **without data**:
 
 - a table that the catalog names and that has no `.tbl` file starts empty (its file is made), and `sunset` says so once when the
@@ -71,20 +72,19 @@ just the text files, copied from another database or written by hand, opens as t
 - a catalog may leave out the index of the primary key and `notnull` on key columns: a column marked `pk` is a key column, so
   `pk_<table>` is made on the key columns in the order of the table, and the columns cannot be NULL. A key in another order than
   the table is written with its own `index pk_<table> ...` line;
-- `contexts`, `lists` and `views` may be left out. A column that uses a list that is not in `lists` is refused when a row is
-  written.
+- `contexts` may be left out. A column that uses a list that the catalog does not have is refused when a row is written.
 
-This is the way to move a schema: copy `catalog`, `contexts`, `lists` and `views` into `<data directory>/<database>/` and start
+This is the way to move a schema: copy `catalog` and `contexts` into `<data directory>/<database>/` and start
 `sunset`. The demo database is built into the program this way (`CREATE DATABASE name FROM DEMO`): its text files are embedded,
 written, and opened (README, "A demo database").
 
 ### 3.1 The catalog
 
-Line-based text. The first line is `sunset-catalog 1`; after it come the level of transactions if it is not off, and then, for each
-table, its lines:
+Line-based text. The first line is `sunset-catalog 2`; after it come the level of transactions if it is not off, then, for each
+table, its lines, then the lookup lists and then the views:
 
 ```
-sunset-catalog 1
+sunset-catalog 2
 transactions optional
 table products
 col id int pk notnull
@@ -98,6 +98,10 @@ fk restrict part products id
 index pk_products products id unique pk
 index idx_price products price
 index idx_name_price products name,price unique
+lookup status value noblank text shared
+item 0 0 0 NEW
+item 0 0 0 DONE
+view cheap SELECT id FROM products WHERE price < 10
 ```
 
 - `table NAME [FILE]`: the table, and the name of its file without `.tbl` when that is not the name of the table (section 7). A
@@ -108,27 +112,41 @@ index idx_name_price products name,price unique
 - `fk cascade|restrict COLS TABLE COLS`: a foreign key of the table, its columns and the columns that it refers to, in the same
   order (README, "Foreign keys").
 - `index NAME TABLE COLS [unique] [pk]`: an index, its columns in the order of the key, separated by commas.
+- `lookup NAME value|position blank|noblank text|int|real [shared|ordinary]`: a lookup list (README, "Lookup lists"), and one line
+  `item S D N VALUE` for each of its values in the order of their positions. The three numbers are the ids of the context of the
+  value (all 0 for a value of every context), and the rest of the line, after one space, is the value as text with its spaces. A
+  `lookup` line without a kind is a shared list, as every list was before there were ordinary lists. The word is `lookup` and not
+  `list` because `list NAME` after a `col` line is already the list of a column.
+- `view NAME TEXT`: a view, and the `SELECT` as it was written, with a backslash, a newline, a return and a tab written as `\\`,
+  `\n`, `\r` and `\t` (`docs/views.md`, section 6). The text is parsed when the view is read, so a view that no longer parses is
+  not valid, and the database still opens.
 
 A sunset from before a kind of line stops at a catalog that has it, instead of reading it wrong: it cannot damage table files that
 it does not understand. The catalog is read strictly: a bad line, an unknown type, a foreign key that does not have its tables and
 key, or an empty file, stops the opening of that database with the name of the directory.
 
-### 3.2 The other text files
+### 3.2 The contexts file
 
-- **`contexts`** (`sunset-contexts 1`): `next ID` and a line `context ID PARENT NAME` for each context (`docs/contexts.md`,
-  section 3).
-- **`lists`** (`sunset-lists 1`): for each list a line `list NAME value|position blank|noblank text|int|real [shared|ordinary]`
-  and one line `item S D N VALUE` for each of its values in the order of their positions. The three numbers are the ids of the
-  context of the value (all 0 for a value of every context), and the rest of the line, after one space, is the value as text with
-  its spaces. A list line without a kind is a shared list, as every list was before there were ordinary lists. A wrong line makes
-  the file damaged and the database does not open.
-- **`views`** (`sunset-views 1`): one line for each view, its name, a tab, and the `SELECT` as it was written, with a backslash,
-  a newline, a return and a tab written as `\\`, `\n`, `\r` and `\t` (`docs/views.md`, section 6). The text is parsed when the view
-  is read, so a view that no longer parses is not valid, and the database still opens.
+**`contexts`** (`sunset-contexts 1`): `next ID` and a line `context ID PARENT NAME` for each context (`docs/contexts.md`,
+section 3). It is a file of its own because it is not the structure of the database: it names the places that the data is kept
+apart in, as the rows and the values of lists are data. Both files are written the same way after every change (section 6.2). A
+damaged `catalog` or `contexts` (a bad line, a name that is not a name, or the same name twice) stops the database from opening,
+with the name of the file.
 
-All four are written the same way after every change (section 6.2). A damaged `catalog`, `contexts`, `lists` or `views` (a line with no tab, a name
-that is not a name, or the same name twice) stops the database from opening, with the name of the file; a view whose text no longer
-parses is only not valid.
+The values of a list name their contexts by id. A value of a context that `contexts` does not have (a catalog that was copied
+without its contexts) is left out when the database is opened, and `sunset` says so once ("3 list values belong to contexts that do
+not exist and are left out"). A context is written to `contexts` before a value can name it, and `DROP CONTEXT` is refused while
+list values or rows are in it, so a crash cannot leave a value of a context that is not there.
+
+### 3.3 Databases of the older layout
+
+A database of catalog version 1 has the lists in a file `lists` (`sunset-lists 1`, a line `list NAME ...` for each list) and the
+views in a file `views` (`sunset-views 1`, one line for each view: its name, a tab and the escaped text). Opening such a database
+reads the two files, and writes the catalog again as version 2 with the lists and the views in it. That write is the commit point:
+the old files are removed after it, and a crash in between leaves a version-2 catalog with two files that nothing reads (they are
+removed by the next write of the catalog). If the catalog cannot be written when the database is opened, the old files are kept and
+it is tried again at the next opening. A sunset from before version 2 stops at a catalog of version 2, as for every new kind of
+line (section 3.1), so a database that has been opened by the new program is not opened by the old one.
 
 ## 4. The table file
 
@@ -222,7 +240,7 @@ some of them changed. What is guaranteed is what was answered. A group of statem
 
 ### 6.2 Replacing a whole file
 
-The catalog, the other text files, the files of tokens and clients, a compacted table file, a new table file after `ALTER TABLE`, and
+The catalog, the contexts file, the files of tokens and clients, a compacted table file, a new table file after `ALTER TABLE`, and
 an index file are written in one way (`fs_write_atomic`): the new contents are written to `<file>.tmp`, flushed and synced, and the
 file is renamed over the old one (`rename` on POSIX; `MoveFileEx` with `MOVEFILE_REPLACE_EXISTING` and `MOVEFILE_WRITE_THROUGH` on
 Windows). A reader, or a crash, finds the old file or the new file, never a mixture. A table file is closed while it is replaced,
@@ -248,7 +266,8 @@ replaced leaves the old database, and a crash after leaves the new one. Anything
   `src/table.c`), so a failed change leaves the table as it was. The indexes name their columns by number, so they are renumbered at
   the swap, and are saved again when the database is closed.
 - **Changes that touch only the catalog**: renaming a table (the file keeps its name, which is why a `table` line can name a file),
-  renaming a column or an index, `ADD PRIMARY KEY`, `DROP PRIMARY KEY`, `SET NOT NULL`, `DROP NOT NULL`, adding and dropping a foreign
+  renaming a column, an index or a list (the list, the values and the columns that use it are one write), creating, changing and
+  dropping lists and views, `ADD PRIMARY KEY`, `DROP PRIMARY KEY`, `SET NOT NULL`, `DROP NOT NULL`, adding and dropping a foreign
   key, `SET SHARED` and `SET NOT SHARED`, a list for a column, and the level of transactions. The rows are not rewritten.
 - **`ALTER DATABASE ... RENAME TO`**: the database is closed (its files written), its directory is renamed, and it is opened again.
   The tokens that are tied to it follow the new name (`docs/contexts.md`, section 4.1).
@@ -265,7 +284,8 @@ open in the database (`docs/transactions.md`, section 3).
    (`docs/transactions.md`, section 5.2). Writing it twice is harmless.
 2. The catalog is read, and the keys that a hand-written catalog left out are completed.
 3. Every foreign key is checked to have its tables and key.
-4. `contexts`, `lists` and `views` are read.
+4. `contexts` is read (and, for a catalog of version 1, the files `lists` and `views`, section 3.3); the values of lists that name a
+   context that is not there are left out.
 5. For each table: its file is loaded (and repaired, section 4), or made if it is missing; then each of its indexes is loaded from
    its file, or built when the file does not match.
 6. The tables are made ready for reading by several threads (`docs/parallel-readers.md`, section 3.5).
@@ -301,10 +321,11 @@ each restart (section 12).
 | Where the data lives | all of it in memory while a database is open; the files are the durable form | reads need no I/O and no cache; the memory limit makes the size of the data explicit |
 | How rows are stored | a heap file: records appended, a record killed by clearing one byte, compaction at close | writing is one append; no page structure; recovery is one pass |
 | When a statement is answered | after its table file is synced; with group commit, after the sync that the window shares | nothing that was answered can be lost |
-| What defines a database | its text files; the table files hold only rows; the index files are a cache | a schema can be copied, read and written by hand, and an index can never be wrong in a way that matters |
+| What defines a database | its two text files, `catalog` (the structure, with lists and views) and `contexts`; the table files hold only rows; the index files are a cache | a schema can be copied, read and written by hand, and an index can never be wrong in a way that matters |
 | How an index file is trusted | by the size, live rows and dead records of the table file, and its own order | any change to the table makes it stale, so stale files are never used |
 | When index files are written | when the database is closed | nothing has to be written while statements run |
 | How files are replaced | a temporary file, synced, renamed over the old one | a reader or a crash finds a whole old or a whole new file |
+| Where lists and views are kept | in the catalog, not in files of their own | one file to copy and one write for a change that touches a list and a column, so a crash cannot leave them apart |
 | The commit point of a schema change | the replacing of the catalog | a crash leaves the old or the new database, and at most a file that nothing uses |
 | A statement that changes many rows | not one write; a crash may leave some changed | making it atomic needs a log of every change; a transaction has one when it is wanted |
 | A row that has two live records | the later one wins | the only way it can happen is the crash between an update's two writes |
@@ -327,7 +348,7 @@ each restart (section 12).
   shutdown compacts away (the file is more than five times smaller), that a unique index still refuses duplicates after a restart, and
   that index files that do not match the table, or are from an older version, are ignored and rebuilt. `test_database_from_files`
   opens a database that has only its text files, with a catalog that leaves out the keys, and checks the notice about tables without
-  files; `tests/test_contexts.c` checks rows, keys and indexes after restarts in contexts, including the old table file of version 1.
+  files; `test_catalog_holds_lists_and_views` checks that lists and views are in the catalog, that a rename of a list is one write and that a database of the older layout is read and written as one catalog; `tests/test_contexts.c` checks rows, keys and indexes after restarts in contexts, including the old table file of version 1.
 - `tests/test_index.c` tests the index in memory and its file: random changes against a model, a bulk build and a save and load
   (`test_bulk_and_file`), duplicates, and the order of row ids.
 - `tests/test_transactions.c` has a process that dies right after its journal is written, and checks that opening finishes it.

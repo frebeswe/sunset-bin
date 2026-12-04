@@ -25,6 +25,7 @@ every setting. The design documents explain what the reference does not.
 | Document | What it covers |
 |---|---|
 | [remote.md](remote.md) | The server and its API, sessions, locks on single cells and how statements wait for them, the settings of the server, group commit, the memory limit, TLS, and the clients: the terminal, the local shell that finds a server, and Sunset Studio. |
+| [clients.md](clients.md) | The clients for programming languages in `clients/`: what they do for a program (login, keeping the session, logging in again, errors, transactions, parameters, many rows as arrays), why there is one thin client for each language, the Python client, and what reading 1 000 000 rows costs. |
 | [contexts.md](contexts.md) | Keeping the data of different parties apart in one database: contexts, shared tables, tokens and grants, issuers, registered clients, and how lookup lists and foreign keys behave in contexts. |
 | [transactions.md](transactions.md) | The three levels of transactions of a database, what other sessions see, how two transactions keep apart, and how a commit is made lasting. |
 

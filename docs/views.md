@@ -159,13 +159,14 @@ being told, the statements that change what a view reads are checked against the
 
 ## 6. Storage
 
-The views of a database are in a file `views` in its directory, next to `contexts` and `lists`, written the same way
-after every change: a temporary file, fsync, rename. The catalog in memory is copied first, so a failure puts it
-back. The first line is `sunset-views 1`, and there is one line for each view: the name, a tab, and the text of the
-`SELECT` as it was written (the words as the user wrote them, the blanks as they are; a newline or tab in it is
-written as `\n` and `\t`). A database without the file has no views.
+The views of a database are in its `catalog`, after the tables and the lists, written the same way after every
+change: a temporary file, fsync, rename. The views in memory are copied first, so a failure puts them back. There is
+one line for each view, `view NAME TEXT`: the name, a space, and the text of the `SELECT` as it was written (the
+words as the user wrote them, the blanks as they are; a backslash, newline, return or tab in it is written as `\\`,
+`\n`, `\r` and `\t`). A catalog without such lines has no views. A database of the older layout had them in a file
+`views` (a tab after the name); it is read once and moved into the catalog (`docs/storage.md`, section 3.3).
 
-The file is read when the database is opened, and the text of a view is parsed when the view is read. A text that
+The catalog is read when the database is opened, and the text of a view is parsed when the view is read. A text that
 does not parse makes that view not valid, never the database unreadable.
 
 In memory, `ViewCatalog` (`src/views.c`) keeps each view's text and its parsed `SELECT`, which a reading copies
@@ -195,7 +196,7 @@ In memory, `ViewCatalog` (`src/views.c`) keeps each view's text and its parsed `
 | Who defines and changes views | the administrator only | a view is a definition for everybody, as a table is |
 | A change to something that a view reads | refused, naming the views | nothing breaks without a word; no cascade that drops views by itself |
 | Views of views | allowed, 8 deep, cycles refused | a view is a relation like the others; the limit is a protection |
-| Where a view is stored | the file `views` of the database | as `lists` and `contexts`; the database stays a directory that can be copied |
+| Where a view is stored | the `catalog` of the database | a view is structure like a table; one file to copy, and one write when a change touches a view and a table |
 | The text of the definition | kept as it was written | the user sees what was written; the parsed form is made from it |
 | The types of the columns | the type where it is certain, blank otherwise | a small function over the expression, and no new rules for values |
 | Rights | none on views; the contexts decide what is seen | a second system of rights would contradict the contexts |
@@ -215,12 +216,12 @@ In memory, `ViewCatalog` (`src/views.c`) keeps each view's text and its parsed `
 - `test_parser` and `test_grammar` cover the statements and every word that Tab offers for them.
 - `test_views_sql` (in `tests/test_engine.c`) compares `SELECT ... FROM v ...` with the same statement written over
   the table, for a set of views and outer statements; checks every refusal of section 2 and section 5 (the message
-  names the views); a database whose `views` file names a table that is not there; and compares the merged and the
+  names the views); a database whose catalog has a view over a table that is not there; and compares the merged and the
   run-first way on 28 statements (`sunset_set_view_merge(s, false)` runs every view first) together with the plans of
   the merged statements.
 - `test_views_in_contexts` (in `tests/test_contexts.c`) reads views as the administrator and as clients in several
   contexts, and `ROW_CONTEXT` through views.
 - The browser test makes a view in the panel, reads it, changes it, renames it and drops it, and reads a view of a
   list with paging.
-- The crash test crashes between the file `views` and the catalog.
+- The crash test crashes in the middle of changes to the catalog, which has the views.
 - The tests were checked by breaking the merge on purpose in two ways; both were caught.

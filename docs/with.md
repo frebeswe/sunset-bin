@@ -219,8 +219,8 @@ are joined to the rows of the name by the rule of a join, and the answer has the
 
 ### 4.4 Limits
 
-- At most **1000 runs** of the part that is run again. The message says which name it is and what to do ("the recursion of 'r' did
-  not end within 1000 runs: UNION ALL needs a condition that stops it (or use UNION, which leaves out the rows that it has
+- At most **10 000 runs** of the part that is run again. The message says which name it is and what to do ("the recursion of 'r' did
+  not end within 10000 runs: UNION ALL needs a condition that stops it (or use UNION, which leaves out the rows that it has
   had)"). It is a fixed limit, not a setting.
 - At most **1 000 000 rows** in the answer of a recursion, also fixed ("the recursion of 't' gave more than 1000000 rows: a condition that
   stops it is missing (or is not met)"). It is there for what has no other limit: the shell has no `memory-limit` and no time limit, and a
@@ -244,11 +244,11 @@ read as a scan of the rows of the last run.
 
 | Statement | Time |
 |---|---|
-| a counter of 1 000 numbers: `... SELECT n + 1 FROM c WHERE n < 1000`, then `SUM(n)` | 1.1 |
+| a counter of 10 000 numbers: `... SELECT n + 1 FROM c WHERE n < 10000`, then `SUM(n)` | 10.8 |
 | a chain of 20 runs by the key of `t`: `FROM w INNER JOIN t ON t.id = w.id * 2` | 0.1 |
 | the same chain with `FROM t INNER JOIN w ON ...` | 1584 |
 
-- A run costs what the `SELECT` of the part costs, and about a microsecond more: the 1 000 runs of the counter take 1.1 ms.
+- A run costs what the `SELECT` of the part costs, and about a microsecond more: the 10 000 runs of the counter take 10.8 ms.
 - **Write the name first in `FROM`.** A join reads the table that is first in `FROM` and looks in the index of the table that is
   second, and a run gives few rows (the rows that are new), so the name belongs first: then the rows of the last run are
   looked up in the table by its index. With the table first, each run reads the whole table to find the few rows: the same chain
@@ -264,7 +264,7 @@ read as a scan of the rows of the last run.
 | Names that use each other | a name is known after it and in the names that come after it, not in its own query | the order of the list is the order of meaning; a name that hides the table that it reads is useful and needs no rule |
 | Recursion | `WITH RECURSIVE`: a first part, `UNION` or `UNION ALL`, and a part that is run again for the rows that the last run gave | the form that SQL has, and the one that walks trees and graphs and makes series; run by a loop of its own in the engine, with everything else as for a `SELECT` as a table |
 | What the part that is run again can be | one `SELECT` that reads the name once in `FROM` or `JOIN`, not on the `NULL` side of an outer join, without `DISTINCT`, `GROUP BY`, aggregates, `ORDER BY`, `LIMIT` | run for the new rows only, so each row of the answer must come from one row of the last run; the rest is for the query after the list, which reads all the rows |
-| The limits of a recursion | 1000 runs and 1 000 000 rows, fixed; the rows also against `memory-limit` and the time against the time limit | a recursion that does not end must stop with a message, and the shell has no memory limit or time limit to do it; no new setting |
+| The limits of a recursion | 10 000 runs and 1 000 000 rows, fixed; the rows also against `memory-limit` and the time against the time limit | a recursion that does not end must stop with a message, and the shell has no memory limit or time limit to do it; no new setting |
 | A column list after the name | the names are the aliases of the columns of the first `SELECT`, which must write its columns one by one | the form that other systems write (`WITH RECURSIVE t (n) AS ...`); the aliases are made when it is parsed, so nothing after the parser changes, and the `ORDER BY` of that `SELECT` still reads the columns by their own names |
 | A name of `RECURSIVE` that does not read itself | an ordinary name | as SQL has it: `RECURSIVE` is for the list |
 | Where a list can be | before a query: a statement, after `EXPLAIN`, in `INSERT ... SELECT`, in a view, in parentheses; not before a write and not after `UNION` | what SQL allows for queries, and what a name can mean: a table to read |

@@ -573,10 +573,9 @@ ALTER LIST status ADD 'ACME ONLY';      -- held from acme and below, from nowher
   shows them.
 - **A list can be renamed.** `ALTER LIST l RENAME TO m` (the administrator) gives the list another name; its values, their
   contexts and its settings stay, and every column that uses it follows. A name that is in use, or is not a name, is refused.
-  The two files are written in three steps that each leave a database that is right: the list is also in the file under the
-  new name, then the columns point at the new name, then the old name is taken out. A crash in between leaves two lists,
-  both of them there, and the extra one can be dropped; no column is left pointing at a list that is not there.
-- **`CREATE LIST` without `SHARED` is an ordinary list.** In the file `lists` the kind is on the line of a list, and a line
+  The list and the columns are both in the catalog, so it is one write of it: a crash leaves the old name or the new one, and no
+  column is left pointing at a list that is not there.
+- **`CREATE LIST` without `SHARED` is an ordinary list.** In the catalog the kind is on the `lookup` line of a list, and a line
   without it is a shared list, so the lists of a database from before there were ordinary lists keep their meaning.
 - **A list can always be given to a column**, whatever the rows hold and in whichever contexts they are: the structure does
   not depend on the data, and the contexts only decide what a row sees. The rows that exist are not changed; the answer counts
@@ -611,7 +610,7 @@ ALTER LIST status ADD 'ACME ONLY';      -- held from acme and below, from nowher
   context of the value, in an ordinary list a row of that context). `DROP CONTEXT` is refused while the context has values of
   a list, as it is while it has rows.
 - **What it costs.** The lists are in memory and the check of a value is a search through the values of the list; a list is
-  meant for what a person chooses between. The lists are in one file, `lists` (section 9).
+  meant for what a person chooses between. The lists are in the catalog (section 9).
 
 ### 8.2 Foreign keys
 
@@ -669,7 +668,7 @@ CREATE TABLE ord  (id INT PRIMARY KEY, cust INT REFERENCES cust);               
 | `tokens` | A file in the data directory (section 4.1). |
 | `clients` | A file in the data directory (section 4.5). |
 | `catalog` (foreign keys) | A line `fk cascade\|restrict COLUMNS TABLE COLUMNS` for each foreign key of a table, after its `col` lines (section 8.2 and the README). |
-| `lists` | A file in each database directory with all the lookup lists and their values (each value has a stamp), section 8.1 and the README. A line `list NAME` after a `col` line of the `catalog` names the list of a column. |
+| `lookup` | Lines of the `catalog` with all the lookup lists and their values (`item` lines; each value has a stamp), section 8.1 and the README. A line `list NAME` after a `col` line names the list of a column. A database from before version 2 of the catalog had them in a file `lists`. |
 
 A database that never uses contexts behaves as one without them: all rows are global and the administrator is the only client.
 An existing database gets no new behaviour until the administrator creates a context and moves rows into it.

@@ -132,6 +132,16 @@ found: then every row that is found meets it, and it is not tested again.
 A `RIGHT` or `FULL JOIN` remembers which rows of its table were matched, and adds the others, with NULL on the
 left, after the rest. A `CROSS JOIN` is every pair.
 
+### 3.1.1 The first table decides what is read
+
+The first table of a join is read by the plan of a single-table `SELECT`: with an index when its part of the `WHERE` has an equality or a
+range on an indexed column, else **all of it**. The other tables are found for each joined row, so a table that is written later is never the
+one that cuts the rows down. `... FROM order_line l INNER JOIN orders o ON o.id = l.order_id WHERE o.id = 7` reads every row of
+`order_line`, and finds `orders` by its key for each; the same statement with `orders` first reads one row of `orders` and finds the
+rows of `order_line` by the index of the foreign key. `EXPLAIN` shows it: a "Full scan" on the first table is the line to look for.
+**Write the table that the `WHERE` makes small first.** This is the consequence of "the order is the plan" (section 3, step 1), and
+section 3.4 says what it costs.
+
 ### 3.2 The table of joined rows
 
 The values of the joined rows are made in one allocation for a stretch of rows, which the table owns and frees
@@ -170,6 +180,23 @@ threads (the times vary by a tenth or more from run to run on the machine that m
 | `COUNT(*)` of `t` with `gr` by its key (a million rows) | 105.0 | 45.6 | 31.6 | 25.2 | 25.6 |
 | `COUNT(*)` of `t` with `gr` by `code` (a million rows) | 98.3 | 43.0 | 31.0 | 24.7 | 25.3 |
 | `GROUP BY gr.label` of that join | 125.3 | 94.0 | 62.5 | 56.0 | 54.3 |
+
+The same joins written in the two orders (`make bench-scan`, `SUNSET_BENCH_ONLY=JOINORDER`; a million rows in `t`, 1 / 2 / 4 / 8 / 16 threads):
+
+| Statement | 1 | 2 | 4 | 8 | 16 |
+|---|---|---|---|---|---|
+| `t` with `gr`, `WHERE gr.code = 3` (100 000 rows) | 45.5 | 20.5 | 14.6 | 9.2 | 10.2 |
+| `gr` with `t`, the same | 22.7 | 22.1 | 22.0 | 21.4 | 22.2 |
+| `t` with `SELECT 5 AS id`, by the key | 44.8 | 17.3 | 10.8 | 8.2 | 8.6 |
+| `SELECT 5 AS id` with `t`, the same | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| `t a` with `t b`, `WHERE b.id = 5` | 36.6 | 17.8 | 12.2 | 8.1 | 8.4 |
+| `t b` with `t a`, the same | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+
+- A big table first costs one read of it (about 40 ms for a million rows, and it grows with the table), whatever the `WHERE` leaves. Written
+  second, a table that a key cuts down to one row makes the join free. The gain is a thousand-fold when the table that is written later
+  is cut down to a few rows.
+- When the later table leaves many rows (100 000 of a million) the two orders are within a factor of two, and with many read threads the
+  big table first is better: it is divided among the threads, and the join that starts from a small table is one chunk.
 
 A join that the `WHERE` makes small costs about the scan of the large table, and that scan is divided. A join of
 every row of a large table costs about 0.03 microseconds a joined row at 4 to 8 threads. `gr` with `t` (a
@@ -261,7 +288,7 @@ The rule is the engine's because a client could not write it: `ROW_CONTEXT` is o
 | Names of columns | `alias.column`, or a plain name when exactly one table has it; an ambiguous name is refused and names the tables | the common SQL rule, with no silent choice |
 | Names of a table with an alias | the alias only | the SQL rule; it is also what lets a sub-query tell its own tables from those around it |
 | Names in the answer | the name of the column, or `alias.name` when two would be the same | a view of a join can name every column, and a reader sees which is which |
-| The order of the tables | as written, with no reordering | a plan that the user can read and change; a planner that reorders needs statistics |
+| The order of the tables | as written, with no reordering; the first table is read by its own part of the `WHERE`, and the rule "write the table that the `WHERE` makes small first" is in this document, the help and the README | a plan that the user can read and change; a planner that reorders needs statistics. Measured (section 3.4): a big table first costs one read of it, about 40 ms for a million rows, and is within a factor of two when the later table leaves many rows |
 | How rows are found | an index lookup, else a hash of the equalities, else every pair; a small table by a hash even when it has an index; a part of the `WHERE` of one table moved to its read, never to a side that can be NULL | the foreign key is one lookup a row, the other cases still work, and moving a part of the `WHERE` must not change the answer |
 | How the statement is run | the joined rows as row numbers, then a table in memory of the columns used, and the ordinary `SELECT` over it | the grouping, order, limits and formats are the ones that already exist |
 | Limits | the joined rows count against `memory-limit`, the statement against the time limit; at most 8 tables; no new setting | a large join stops with an error, not with the computer out of memory |
@@ -274,7 +301,10 @@ The rule is the engine's because a client could not write it: `ROW_CONTEXT` is o
 - `JOIN` by itself, `OUTER`, a list of tables with commas (`FROM a, b`, which makes a product of a million rows
   easily by mistake), `USING (col)` and `NATURAL JOIN`.
 - `UPDATE ... FROM`, `DELETE ... USING`, and a write through a view with a join.
-- A planner that chooses the order of the tables, and statistics for it.
+- A planner that chooses the order of the tables, and statistics for it. The cost of the order that is written is measured in section
+  3.4: one read of the first table. An automatic swap of two tables, or a greedy order for every `INNER JOIN`, would remove it for
+  the statements that write the big table first; it would also change the order of the rows of an answer that has no `ORDER BY`, and
+  put the division among the read threads at the table that is read first.
 - Merging a view with a join into the statement that reads it.
 - A `RIGHT` or `FULL JOIN` divided among the read threads: the rows of its table that no joined row found would
   have to be put together from every chunk.

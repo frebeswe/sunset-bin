@@ -76,9 +76,8 @@ type of the column, and a shared table uses only shared lists (section 2.4).
   giving a column a list are the schema, and are for the administrator. A list of numbers cannot allow the blank, and a list cannot stop
   allowing it while a column holds it (the error names the column).
 - **`ALTER LIST l RENAME TO m`** keeps the values, their contexts and the settings, and every column that uses the list follows. The
-  two files change in three steps, each of which leaves a database that is right (`docs/storage.md`, section 7): the list is also
-  written under the new name, then the columns are pointed at the new name, then the old name is taken out. A crash in between leaves
-  two lists, both of them whole, and the extra one can be dropped; no column is left pointing at a list that is not there.
+  list and the columns are both in the catalog, so the rename is one write of it (`docs/storage.md`, section 7): a crash leaves the
+  old name or the new one, and no column is left pointing at a list that is not there.
 - **A change of the values is not part of a transaction.** `ALTER LIST ... ADD`, as any change of the schema, is refused while a
   transaction is open (`docs/transactions.md`, section 3).
 
@@ -110,11 +109,12 @@ A table, a list and a view are the three things that can stand after `FROM`, so 
 a table has cannot be given to a list or a view (`docs/views.md`, section 1). A list that a view reads cannot be dropped or renamed
 (`docs/views.md`, section 5).
 
-All the lists of a database are one file, `lists`, written after every change as the other text files are (`docs/storage.md`, section
-6.2). Each list is a `list` line (name, order, blank, type, kind) followed by one `item` line for each value, with the three numbers of
-its context and then the text, spaces and all. The list of a column is a `list NAME` line after its `col` line in the catalog
-(`docs/storage.md`, section 3.1). A file without a kind on a `list` line is read as shared, as every list was before ordinary lists;
-a damaged file is an error and is not guessed at.
+All the lists of a database are in its `catalog`, written after every change as the catalog always is (`docs/storage.md`, section
+6.2). Each list is a `lookup` line (name, order, blank, type, kind) followed by one `item` line for each value, with the three numbers of
+its context and then the text, spaces and all. The list of a column is a `list NAME` line after its `col` line (`docs/storage.md`,
+section 3.1). A `lookup` line without a kind is read as shared, as every list was before ordinary lists; a damaged line is an error
+and is not guessed at. A database of the older layout had the lists in a file `lists`; it is moved into the catalog when the database
+is opened (`docs/storage.md`, section 3.3).
 
 ### 2.6 Cost
 
@@ -237,7 +237,7 @@ catalog that has such a line, rather than reading it as something else. `DESCRIB
 | Shared and ordinary | `CREATE SHARED LIST` and `CREATE LIST` (ordinary), like tables; a shared table needs shared lists | the same two kinds of data as for tables, so the rules are not learned twice; the bare `CREATE LIST` was a shared list and became the ordinary one, and an old file is read as shared |
 | A list in the namespace | tables, lists and views share their names | each can stand after `FROM` |
 | How a list is read | `SELECT * FROM l`, and `IN CONTEXT` for the administrator; there is no `SHOW LIST` | a list is a relation, and tables are not read with `SHOW` |
-| Renaming a list | `ALTER LIST ... RENAME TO` in three steps that each leave a database that is right | the name is in two places, and a crash must not leave a column that points at a list that is not there |
+| Renaming a list | `ALTER LIST ... RENAME TO` as one write of the catalog | the name is in the lists and in the columns, which are the same file, so a crash cannot leave a column that points at a list that is not there |
 | Where a foreign key may point | at a primary key or the columns of a unique index | a key that is not unique does not point at one row; a table that has no primary key can still be a parent |
 | What a delete does | cascades by default; `ON DELETE RESTRICT` refuses | the user's choice; the parent of an order line is the order, and the line should not outlive it |
 | A foreign key to a shared table | `RESTRICT`, never a cascade | a cascade would delete rows of contexts that the one who deletes may not own |
@@ -266,7 +266,7 @@ catalog that has such a line, rather than reading it as something else. `DESCRIB
 
 1. **The lists.** `tests/test_lists.c` tests the module, which knows nothing of tables: the order of values (`test_order`, `test_sorted`),
    the types and which values are valid (`test_values`, `test_numbers`), adding, removing and moving at a position
-   (`test_add_remove_move`), shared and ordinary lists seen from contexts (`test_contexts`, `test_ordinary`), the file, written and read
+   (`test_add_remove_move`), shared and ordinary lists seen from contexts (`test_contexts`, `test_ordinary`), the catalog lines (`test_catalog_lines`) and the old file, written and read
    back, damaged and mutated (`test_file`), and copying a list (`test_copy`).
 2. **The lists in statements.** `test_lookup_lists` and `test_numeric_lists` in `tests/test_engine.c` run the statements: where a value
    is checked, the messages, `SET LIST` and `ADD COLUMN` with rows that exist, `CHECK LISTS`, the rules for who may do what, and a

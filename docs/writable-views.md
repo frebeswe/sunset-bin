@@ -103,7 +103,7 @@ and `UPDATE` take a condition (`Stmt.check`, made by the rewrite and never writt
 meet, on the columns of the table. In a transaction, the check is made again at `COMMIT` on the row as all the
 changes make it (`docs/transactions.md`, section 4).
 
-The option is the end of the text of the view, so the file `views` keeps its form: when the text is read again
+The option is the end of the text of the view, so the `view` line of the catalog keeps its form: when the text is read again
 (`parse_view_text`), `... WITH CHECK OPTION` sets a flag on the `SELECT`. `WITH` and `OPTION` are not reserved words: a
 column may still be called `option` or `with`.
 

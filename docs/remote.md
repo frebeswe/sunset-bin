@@ -261,6 +261,15 @@ objects that the `json` format gives in the shell. Errors are always JSON. A sta
 both, except when the answer is rows (the default, or `"format": "rows"`): the rows stay rows and say `"format": "csv"`, so
 that a client that formats them itself (the shell, Sunset Studio) knows.
 
+**The columns format.** `Accept: application/x-sunset-columns` (or `"format": "columns"`) gives the table as columns of bytes
+(`src/resultbin.h` has the layout): a small JSON header with the names, the types and the number of rows, and then each column as it
+is, with 8 bytes for each `INT`, `DATE` and `REAL`, in little-endian, the texts after a list of offsets, and a bit for each row where
+the column has `NULL`. A program that wants arrays (NumPy) makes them from the bytes where they are, with no number to read from
+text. It is for many rows: 1 000 000 rows of 7 numbers are 56 MB as bytes and 61 MB as JSON, so the gain is not in the size but in the
+work, since the server copies the numbers where it would write each as text, and the client reads none of it (`docs/clients.md`,
+section 6). A statement that gives no rows has no such form, and its answer is JSON as always. The limits of
+section 5.4 count the bytes of the answer.
+
 **The characters of CSV.** The fields `"csv_delimiter"` (`","`, `";"`, `"|"` or a tab, or `comma`, `semicolon`, `pipe`,
 `tab`) and `"csv_decimal"` (`"."` or `","`, or `point`, `comma`: the decimal sign of a `REAL`) choose them (a comma and a
 point by default; the same character twice is a `400`). A statement that ends with `FORMAT CSV (;,)` goes before them, and an
@@ -678,7 +687,8 @@ The server runs on the engine through a small interface that a test program can 
   that only read (finding rows, sorting, building the answer) and never while writing, so a stopped statement has changed nothing.
 - **JSON.** `src/json.c` is a strict JSON reader (a size limit given by the caller, 16 levels, 256 members to an object, valid UTF-8
   and `\u` escapes, no repeated keys, `INT` and `REAL` kept apart), with the writing helpers that `src/format.c` shares;
-  `src/resultjson.c` has `result_to_json` and `result_from_json`, the "columns and rows" form of section 5.2.
+  `src/resultjson.c` has `result_to_json` and `result_from_json`, the "columns and rows" form of section 5.2, and
+  `src/resultbin.c` has `result_to_columns` and `result_from_columns`, the columns format of the same section.
 - **Sockets in the platform layer**: `plat_listen`, `plat_accept`, `plat_connect`, `plat_sock_read`, `plat_sock_write`,
   `plat_sock_close` and `plat_poll` (non-blocking; `poll` on Linux and `WSAPoll` on Windows), and `plat_random_bytes`.
 - **The server.** `src/http.c` is the strict HTTP/1.1 reader and the writer of answers; `src/api.c` the routes as a function

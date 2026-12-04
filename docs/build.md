@@ -49,6 +49,8 @@ runs the tests that start a server again: with two I/O threads, with two reader 
 | `make MODE=tsan test` | races between threads |
 | `make fuzz` | the fuzz tests with more iterations and several seeds |
 | `make crash-test` | kills the server with `SIGKILL` in the middle of writes and checks what was answered (Linux; also with I/O threads, reader threads and group commit; `docs/storage.md`, section 12) |
+| `make client-test` | the Python client of `clients/` against a real server: statements and parameters, transactions, locks, the session that runs out, a server that is restarted, TLS (`docs/clients.md`, section 9) |
+| `make client-bench` | what it costs to read 1 000 000 rows into NumPy arrays: rows as JSON, columns as bytes and SQLite (`docs/clients.md`, section 6; needs numpy) |
 | `make browser-test` | Sunset Studio in headless Firefox (`docs/studio.md`, section 9) |
 | `make bench`, `bench-threads`, `bench-contexts`, `bench-scale`, `bench-scan`, `bench-change` | speed (release build): the server with ten clients, a TLS handshake and a hand-over between threads, 1 000 contexts, a table that grows, the division of a scan, and the search of an `UPDATE` and a `DELETE` |
 | `make test-windows` | the read threads on Windows, through PowerShell (section 3) |
@@ -109,8 +111,8 @@ How TLS is used is in `docs/remote.md`, section 7, and the threads in `docs/io-t
 Two things are files in the source tree that are compiled into the program as byte arrays, with `tools/embed.sh` (which needs only `od` and `awk`):
 
 - **The page of Sunset Studio** (`web/console.html`, `docs/studio.md`, section 2), as `console_html`.
-- **The demo database** (`examples/demo/` and `examples/demo-data.sql`): the catalog, the contexts, the lists and the views of a database, and the SQL that fills it, are the five arrays of
-  `src/demo.c`. `CREATE DATABASE name FROM DEMO` writes the four files into a new database and runs the SQL on it (the whole statement is refused and the database removed if a row cannot be put in),
+- **The demo database** (`examples/demo/` and `examples/demo-data.sql`): the catalog (with the lists and the views) and the contexts of a database, and the SQL that fills it, are the three arrays of
+  `src/demo.c`. `CREATE DATABASE name FROM DEMO` writes the two files into a new database and runs the SQL on it (the whole statement is refused and the database removed if a row cannot be put in),
   and `sunset --demo` is the same for the name `demo`. Because the demo is the files that a database is made of, it is also an example of them: the same files are what a person copies to move a
   schema (`docs/storage.md`, section 3). The demo is built from the files of `examples/`, and two tests keep them working (section 10).
 
@@ -165,8 +167,10 @@ are named). It needs a committed tree, as `make publish-bin` does, and it commit
 programs are kept as `/srv/sunset/releases/VERSION-BUILD`, `current` points to the one that runs, the data is in `data` and the program
 runs as the user service `sunset` of the account that owns the directory. The script copies the program (and checks its `sha256`), stops
 the service, keeps a copy of the data in `backup` (the five last are kept), points `current` to the new program, starts the service, and asks
-the server for its version (`GET /v1/health`, `docs/remote.md`). If the server does not answer with the build that was made, `current` is
-pointed back to the old program and the service is started again, and the script fails. The tree need not be committed: a build with changes is
+the server for its version (`GET /v1/health`, `docs/remote.md`). If the server does not answer with the build that was made, or anything fails after the
+service is stopped, `current` is pointed back to the old program, the new one is removed and the service is started again, and the script
+fails. That way back was tried with a program that does not run (`MALTA_EXE`, a program to install instead of building one): the service was
+back on the old build, with its data, a few seconds after the new program failed to answer. The tree need not be committed: a build with changes is
 named `-dirty`, which is what a test server is for. `MALTA_HOST` (an alias of `~/.ssh/config`, `malta-automan`), `MALTA_DIR` (`/srv/sunset`) and
 `MALTA_URL` (the address of the server as the server itself sees it, `https://127.0.0.1:8443`) say where.
 
