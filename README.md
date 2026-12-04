@@ -3,6 +3,26 @@
 Sunset is a small relational database management system written in C17. Databases are made and used with SQL, from a
 command line or over HTTP from a server, and all data is kept in files on disk.
 
+What sets Sunset apart:
+
+- **One program.** The database, the shell, the server and the web console are one self-contained executable for Linux and Windows.
+- **Contexts.** One database keeps the data of different parties apart (customers, tenants); a token says which contexts a client may see ([contexts](docs/contexts.md)).
+- **No users or passwords, by design.** Tokens and contexts instead; the application in front decides who gets which.
+- **Locks on single cells.** `LOCK` a value while someone edits it; waiting is queued and deadlocks are found.
+- **Transactions chosen for each database:** off, optional or always, kept at cell level ([transactions](docs/transactions.md)).
+- **A server in the same program.** HTTP and JSON, TLS, sessions and tokens; the shell finds a running server by itself ([remote access](docs/remote.md)).
+- **Sunset Studio.** A web console built into the program, with a SQL editor, result pages and the definition of each table ([Studio](docs/studio.md)).
+- **Clients for programming languages.** One file for Python, which reads many rows straight into NumPy arrays ([clients](docs/clients.md)).
+- **SQL with the modern parts:** joins, grouping, sub-queries, `UNION`, `WITH` and `WITH RECURSIVE`, writable views, `CASE` and `CAST` ([joins](docs/joins.md), [sub-queries](docs/subqueries.md), [views](docs/views.md)).
+- **Values the database makes:** `NOW`, `GUID`, `IDENTITY` and `SEQUENCE` as defaults, with dates and intervals ([values](docs/values.md)).
+- **Lookup lists and foreign keys** with cascade delete ([lists and foreign keys](docs/lists-and-foreign-keys.md)).
+- **Plain files, safe against crashes.** Files are replaced atomically, and the server is tested by killing it in the middle of writes ([storage](docs/storage.md)).
+- **Fast on many cores.** Long queries run on reader threads and large scans are divided among idle threads ([parallel readers](docs/parallel-readers.md)).
+- **Output as** table, CSV, JSON, JSON Lines, YAML or XML.
+- **Help built in:** `help` with examples, Tab completion that knows the SQL grammar, and a demo database (`sunset --demo`).
+- **Held in memory while open,** with a limit you can set, so it suits small and medium-sized data sets.
+- **Free software:** AGPL-3.0 or later.
+
 This repository holds the programs, ready to run, and the documentation. Nothing has to be installed or built: one file is
 the whole program.
 
