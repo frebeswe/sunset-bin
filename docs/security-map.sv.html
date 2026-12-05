@@ -138,7 +138,7 @@ h1, h2 { font-family: var(--font-head); }
   <div class="layers">
     <div class="layer l-tls"><b>TLS</b><span>Krypterar anslutningen och visar vilken server som svarar: klienten låser serverns certifikatavtryck (<code>--fingerprint</code>).</span></div>
     <div class="layer l-client"><b>Klient</b><span>Ett program som servern känner igen på avtrycket av dess TLS-certifikat (mTLS). Ett token kan bindas till en klient.</span></div>
-    <div class="layer l-token"><b>Token</b><span>Det klienten visar för att få en session: administratörstoken, context-token med grants, eller utfärdar-token.</span></div>
+    <div class="layer l-token"><b>Token</b><span>Det klienten visar för att få en session: administratörstoken, context-token med grants, skrivskyddat viewer-token, eller utfärdar-token.</span></div>
     <div class="layer l-ctx"><b>Kontext</b><span>Delar raderna i en databas efter system, domän och namnrymd. Motorn tvingar fram det, så ett <code>SELECT</code> utan <code>WHERE</code> läcker inget.</span></div>
   </div>
   <p class="key" aria-label="Teckenförklaring">
@@ -281,6 +281,7 @@ h1, h2 { font-family: var(--font-head); }
       <div><h3>Det som gäller</h3><ul>
         <li><b>Token</b> krävs för allt utom <code>GET /v1/health</code>. Administratörstoken ligger i filen <code>token</code> i datakatalogen (läsbar bara för ägaren). Skalet läser den själv, i Sunset Studio klistrar du in den.</li>
         <li><b>Context-token</b> ger bara kontexterna i sina grants. Det får inte ändra schema, kontexter eller serverns inställningar, och kan inte stoppa servern (<code>403</code>).</li>
+        <li>Ett <b>viewer-token</b> (<code>sunset token create --read-only</code>) är till för att titta: dess session ser alla kontexter och all data, som administratören, men kan inte skriva, låsa eller ändra schema, databaser, kontexter, inställningar eller token (<code>403</code>).</li>
         <li><b>Inställningarna</b> (<code>server.conf</code>, läses när servern startar) kan läsas och ändras bara med administratörstoken: <code>SET SERVER</code> ändrar gränserna direkt och i filen, och skriver en rad i loggen. <code>listen</code>, <code>tls-cert</code>, <code>tls-key</code>, <code>insecure-http</code>, <code>require-client</code> och <code>allow-shutdown</code> nekas medan servern kör: de ändras i filen, med en omstart.</li>
         <li>Många felaktiga token från samma adress ger <code>429</code> (utlåsning). En session hör bara till token som öppnade den.</li>
         <li><b>TLS</b> behövs inte på loopback. Ligger ett certifikat i datakatalogen använder servern https även här.</li>
@@ -361,7 +362,7 @@ h1, h2 { font-family: var(--font-head); }
     <div class="notes">
       <div><h3>Det som gäller</h3><ul>
         <li><b>TLS</b> krävs om servern lyssnar utanför sin egen dator. Certifikatet är självsignerat (<code>sunset cert init</code>) och klienten kontrollerar bara avtrycket, som SSH:s known_hosts. Fel avtryck: klienten vägrar och skickar aldrig token.</li>
-        <li><b>Token</b> går krypterat. Ett context-token kan ha utgångstid och vara bundet till en klient. Ett utfärdar-token delar bara ut context-token inom ett tak och kan inte läsa data.</li>
+        <li><b>Token</b> går krypterat. Ett context-token eller viewer-token kan ha utgångstid och vara bundet till en klient. Ett utfärdar-token delar bara ut context-token inom ett tak och kan inte läsa data.</li>
         <li><b>Klient</b> (<code>sunset client new</code>): ett bundet token fungerar bara på en anslutning som visar klientens certifikat. Annars blir det <code>401</code>, och felet räknas mot utlåsningen. <code>client remove</code> stoppar token och sessioner inom en sekund.</li>
         <li><b>Inställningarna</b> kan inte användas för att öppna servern: en prompt som nås över nätverket kan inte ändra adressen, krypteringen, <code>require-client</code> eller <code>allow-shutdown</code> (bara filen och en omstart gör det), och bara administratörstoken läser eller ändrar gränserna.</li>
         <li><code>--require-client</code>: varje anslutning måste visa ett registrerat certifikat och varje token måste vara bundet. Administratörstoken tas emot utan certifikat bara från serverdatorn själv.</li>
@@ -392,7 +393,7 @@ h1, h2 { font-family: var(--font-head); }
           <tr class="l-token"><th>Token</th>
             <td><span class="s off">används inte</span><span class="d">skalet är administratör</span></td>
             <td><span class="s on">krävs</span><span class="d">administratörs- eller context-token</span></td>
-            <td><span class="s on">krävs</span><span class="d">administratörs-, context- eller utfärdar-token, kan bindas till en klient</span></td></tr>
+            <td><span class="s on">krävs</span><span class="d">administratörs-, context-, viewer- (skrivskyddat) eller utfärdar-token, kan bindas till en klient</span></td></tr>
           <tr class="l-ctx"><th>Kontext</th>
             <td><span class="s opt">valfritt</span><span class="d">börjar i <code>ALL</code>, ingen spärr</span></td>
             <td><span class="s on">gäller</span><span class="d">för context-token, motorn tvingar fram det</span></td>

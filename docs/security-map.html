@@ -138,7 +138,7 @@ h1, h2 { font-family: var(--font-head); }
   <div class="layers">
     <div class="layer l-tls"><b>TLS</b><span>Encrypts the connection and shows which server answers: the client pins the fingerprint of the server's certificate (<code>--fingerprint</code>).</span></div>
     <div class="layer l-client"><b>Client</b><span>A program that the server knows by the fingerprint of its TLS certificate (mTLS). A token can be tied to a client.</span></div>
-    <div class="layer l-token"><b>Token</b><span>What a client shows to get a session: the administrator token, a context token with grants, or an issuer token.</span></div>
+    <div class="layer l-token"><b>Token</b><span>What a client shows to get a session: the administrator token, a context token with grants, a read-only viewer token, or an issuer token.</span></div>
     <div class="layer l-ctx"><b>Context</b><span>Divides the rows of one database by system, domain and namespace. The engine enforces it, so a <code>SELECT</code> without <code>WHERE</code> leaks nothing.</span></div>
   </div>
   <p class="key" aria-label="Key">
@@ -281,6 +281,7 @@ h1, h2 { font-family: var(--font-head); }
       <div><h3>What applies</h3><ul>
         <li><b>Token</b> is needed for everything except <code>GET /v1/health</code>. The administrator token is in the file <code>token</code> in the data directory (readable only by its owner). The shell reads it itself; in Sunset Studio you paste it.</li>
         <li>A <b>context token</b> gives only the contexts of its grants. It may not change the schema, the contexts or the settings of the server, and cannot stop the server (<code>403</code>).</li>
+        <li>A <b>viewer token</b> (<code>sunset token create --read-only</code>) is for looking: its session sees every context and all the data, like the administrator, but cannot write, lock or change the schema, the databases, the contexts, the settings or the tokens (<code>403</code>).</li>
         <li>The <b>settings</b> (<code>server.conf</code>, read when the server starts) can be read and changed with the administrator token only: <code>SET SERVER</code> changes the limits at once and in the file, and writes a line in the log. <code>listen</code>, <code>tls-cert</code>, <code>tls-key</code>, <code>insecure-http</code>, <code>require-client</code> and <code>allow-shutdown</code> are refused while the server runs: they are changed in the file, with a restart.</li>
         <li>Many wrong tokens from one address give <code>429</code> (lockout). A session belongs only to the token that opened it.</li>
         <li><b>TLS</b> is not needed on loopback. If there is a certificate in the data directory, the server uses https here too.</li>
@@ -361,7 +362,7 @@ h1, h2 { font-family: var(--font-head); }
     <div class="notes">
       <div><h3>What applies</h3><ul>
         <li><b>TLS</b> is required when the server listens beyond its own computer. The certificate is self-signed (<code>sunset cert init</code>) and the client checks only the fingerprint, like the known hosts of SSH. A wrong fingerprint: the client refuses and never sends the token.</li>
-        <li><b>Token</b> travels encrypted. A context token can have an expiry and be tied to a client. An issuer token only hands out context tokens within a ceiling, and cannot read data.</li>
+        <li><b>Token</b> travels encrypted. A context token or a viewer token can have an expiry and be tied to a client. An issuer token only hands out context tokens within a ceiling, and cannot read data.</li>
         <li><b>Client</b> (<code>sunset client new</code>): a tied token works only on a connection that shows the client's certificate. Otherwise it is <code>401</code>, and the failure counts for the lockout. <code>client remove</code> ends the token and its sessions within a second.</li>
         <li><b>The settings</b> cannot be used to open the server: a prompt that is reached over the network cannot change the address, the encryption, <code>require-client</code> or <code>allow-shutdown</code> (only the file and a restart do), and only the administrator token reads or changes the limits.</li>
         <li><code>--require-client</code>: every connection must show a registered certificate and every token must be tied. The administrator token is accepted without a certificate only from the server's own computer.</li>
@@ -392,7 +393,7 @@ h1, h2 { font-family: var(--font-head); }
           <tr class="l-token"><th>Token</th>
             <td><span class="s off">not used</span><span class="d">the shell is the administrator</span></td>
             <td><span class="s on">required</span><span class="d">administrator or context token</span></td>
-            <td><span class="s on">required</span><span class="d">administrator, context or issuer token; can be tied to a client</span></td></tr>
+            <td><span class="s on">required</span><span class="d">administrator, context, viewer (read only) or issuer token; can be tied to a client</span></td></tr>
           <tr class="l-ctx"><th>Context</th>
             <td><span class="s opt">optional</span><span class="d">starts in <code>ALL</code>, no barrier</span></td>
             <td><span class="s on">applies</span><span class="d">to a context token; the engine enforces it</span></td>

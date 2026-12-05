@@ -36,6 +36,7 @@ sunset (no arguments) ───────────────────�
 | `sunset` | Opens the data directory directly and runs the shell, or connects to a server that has it (section 9.2). |
 | `sunset serve` | Owns the data directory, listens on a port, serves the API and Sunset Studio. |
 | `sunset --connect host:port` | The shell, with the statements run on a server. |
+| `sunset --server name`, `sunset servers` | The same for a server that has a name in the file of servers (section 9.5), and the list of those servers. |
 
 **The engine thread** runs the statements that change anything, one at a time, so the engine needs no internal locking and
 every statement is atomic with respect to the others. The cell locks below are about *waiting and ordering between
@@ -803,6 +804,40 @@ its requests go one after the other, since a session may have one request in fli
 - `curl` is the first tool for trying every request.
 - A driver for a language is a few dozen lines: log in, ping, post statements, read JSON.
 
+### 9.5 Servers with names
+
+A person who reaches several servers (a local one, a test server, one through an SSH tunnel) should not have to write the address, the
+token file and the fingerprint each time. The file `servers` (`~/.config/sunset/servers`, or `$SUNSET_SERVERS`) gives each of them a
+name, with a section for each:
+
+```
+# a comment
+[paper]
+connect    = 127.0.0.1:48081                 # as --connect: HOST:PORT, or https://HOST:PORT
+token-file = ~/.config/sunset/paper.token
+database   = bitvavo_paper_malta             # the shell starts with USE of this one
+
+[secure]
+connect     = https://db.example.org:8443
+fingerprint = sha256:...                     # or cacert = FILE; with cert = FILE and key = FILE for a registered client
+token-file  = ~/.config/sunset/secure.token
+
+[prod]
+data = /srv/sunset/data                      # a server on this computer, found by its data directory (section 9.2)
+```
+
+- `sunset --server paper` (or `-s paper`) opens the shell on that server, and `sunset -s paper -c "..."` and a database after the name work
+  as with `--connect`. What the file says is used unless the command line gives it: `--token`, `--token-file`, `--fingerprint`,
+  `--cacert`, `--cert`, `--key`, `--context` and a database come before the file. `--server` cannot be combined with `--connect`, `--local`
+  or `-d`.
+- A server with `data` has no address, token or fingerprint in the file: they are found in the data directory, as a plain `sunset` finds
+  them. The shell never starts an engine of its own on such a directory: when no server answers it says so.
+- `sunset servers [NAME...]` asks each server (all, or those named) which build it has and what databases, one row for each database,
+  or one row saying why a server could not be reached. `-F` chooses the format as for the shell; `--path` shows where the file is.
+- **The file never holds a token**, only where it is, so it can be copied and kept in a repository. It is read strictly, like
+  `server.conf`: an unknown setting, a name that is given twice or a section without `connect` or `data` is refused with its line.
+  Starting a server from the file, or opening an SSH tunnel for it, is not done: a tunnel is the job of `ssh`.
+
 ## 10. Decisions
 
 | Question | Decision | Why |
@@ -823,6 +858,7 @@ its requests go one after the other, since a session may have one request in fli
 | Group commit | off by default; `group-commit-ms` holds the answers of writes and syncs once | it helps many writers and hurts one |
 | Running the server | in a console (`sunset serve`), with an example systemd unit; on Windows by the Task Scheduler or NSSM | a service wrapper is the operating system's job |
 | Finding the server | a local `sunset` connects by itself to a server on the same data directory; a remote one needs `--connect` | the local shell keeps working while a server runs, and nothing connects to another computer unasked |
+| Servers with names | a file `servers` of sections (`connect` or `data`, token file, fingerprint, database), `--server NAME` and `sunset servers`; never a token in the file, never an engine started on a `data` directory | one word instead of five options, and the file can be shared and kept in a repository |
 
 ## 11. Not included
 
@@ -845,7 +881,8 @@ its requests go one after the other, since a session may have one request in fli
   the test process: conversation, pipelining of 1 000 requests, bad and damaged requests, the timeouts and limits, waiting and abandoned
   requests, stopping, and ten clients on ten connections that lock two rows in random order, so that deadlocks and lock timeouts happen,
   and whose answers add up exactly to the final values); `test_serve.c` (the options, `server.json`, `--connect` targets, `server.conf`);
-  `test_settings.c`.
+  `test_settings.c`; `test_servers.c` (the file of servers: every setting, `~`, what is refused and on which line, the overview of
+  servers that do not answer). `make servers-test` runs `sunset servers` and `sunset --server` against two real servers.
 - **The clients.** `tests/test_client.c` (login errors, statements and types, reconnecting after the server closed the connection,
   session expiry, waiting, lock timeout, cancel, closing releases locks, TLS), `test_backend.c`, `test_console.c` (the policy matches the
   page, and rules such as no `innerHTML` and no storage), `test_sha256.c`, and `make browser-test`, which drives the real page in headless
