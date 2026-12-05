@@ -70,7 +70,8 @@ a frame, since the browser refuses.
 
 Every request is `fetch` to the same server, with the token as a bearer and, after the login, the session in a header (`call` in the page).
 
-- **Login.** `POST /v1/sessions` with the token gives a session, the context it starts in, whether it may write there, whether it is the administrator, the
+- **Login.** `POST /v1/sessions` with the token gives a session, the context it starts in, whether it may write there, whether it is the administrator (a read-only token, for looking, is one too, and the answer then says `read_only`: Studio shows
+  "admin, read only", leaves out the buttons for new tables, views and lists and for editing a definition, and does not edit values; `docs/contexts.md`, section 4.6), the
   database that the token is tied to, and the name and the platform of the computer of the server. The page then **pings** the session every 20 seconds (`/v1/sessions/{id}/ping`),
   so that it stays while the page is open.
 - **One request at a time.** A session may have one request in flight, so the page puts every statement in a **chain** of promises, and the next is

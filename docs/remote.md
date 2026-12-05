@@ -121,6 +121,9 @@ SHOW LOCKS [table];                                -- list the explicit locks
 A cell is unlocked when it is written by its owner with `UPDATE` (outside a transaction), `UNLOCK` is used, its row is
 deleted, its table is dropped, its session ends, or the transaction that holds it ends.
 
+**Warning.** A lock that is held for **10 seconds** (`lock-warn`, 0 for never) is written in the log, once, with the cell, the
+session and its client (section 6, Logging). It does not end the lock: it says what to look at when someone waits.
+
 **Hold limit.** A lock can be held for at most **5 minutes** (`hold-limit`, 0 for no limit), so that a forgotten browser tab
 cannot block a cell for ever.
 
@@ -206,7 +209,7 @@ HTTP/1.1 with JSON, implemented in sunset itself. TLS is described in section 7.
 | `GET /v1/help` | `{"sql":"…","topics":[…]}`: the SQL of the program, as all of the text of `help all` in the shell and as topics (`name`, `title`, `summary`, `intro`, and `entries` of `syntax`, `label`, `note`). `?topic=lists&width=80` gives `{"text":"…","found":true}`: what `help lists` writes in the shell, broken at that width (20 to 200; a word that is not a topic is looked for). |
 | `POST /v1/prompt/split` | `{"pending": "…", "line": "…"}` → `{"statements": [...], "pending": "…"}`: a line typed in the Shell of Sunset Studio, added to the statement being typed as the shell does it (a line that is a whole statement gets its `;`, a `\` at the end goes on), and the statements that are whole. |
 | `POST /v1/prompt/complete` | `{"database": "shop", "pending": "…", "line": "…", "pos": 17}` → `{"from": 14, "replace": "product "}` or `{"replace": null}`: what Tab does at `pos` (in characters) of the line, as in the shell, with the names that the session sees. Needs the session. |
-| `GET`, `POST`, `DELETE /v1/tokens`, `POST /v1/contexts` | Tokens and contexts (`docs/contexts.md`, section 4.3). |
+| `GET`, `POST`, `DELETE /v1/tokens`, `POST /v1/contexts` | Tokens and contexts (`docs/contexts.md`, section 4.3; a read-only token for looking, `"role": "viewer"`, section 4.6). |
 
 Everything except `/`, `/v1/health` and the assets of Sunset Studio needs the header `Authorization: Bearer <token>`.
 `execute` and `ping` also need `X-Sunset-Session: <id>`.
@@ -323,7 +326,7 @@ answer of rows says its characters: `{"format": "csv", "csv_delimiter": ";", "cs
 
 All of them but the header size and the expression depth are options of `sunset serve` and settings (`--max-rows`,
 `--max-answer`, `--max-body`, `--statement-timeout`, `--header-timeout`, `--idle-timeout`, `--session-timeout`,
-`--lock-timeout`, `--lock-timeout-max`, `--hold-limit`, `--transaction-timeout`, `--max-connections`, `--max-per-address`,
+`--lock-timeout`, `--lock-timeout-max`, `--hold-limit`, `--lock-warn`, `--transaction-timeout`, `--max-connections`, `--max-per-address`,
 `--max-sessions`, `--memory-limit`, `--max-pending-answers`). Chunked request bodies are not supported (`411`); answers always
 have a `Content-Length`.
 
@@ -603,7 +606,10 @@ Without scanners nothing changes. Use at most the cores of the computer minus th
   `localStorage`).
 - **Logging.** One line for each request, on standard error or in a file: the time, the client address, the session, the token id,
   the context, the registered client, the kind of statement, its duration and its outcome. Never a token and never the values of
-  parameters.
+  parameters. A lock that is held for `lock-warn` seconds (10 by default, 0 for never) is written once as
+  `lock held: product(row 3).price held for 12 s by session 7 (client agent)`, and `lock held in a transaction` if the session has a
+  transaction: whoever waits for a cell can then be told what holds it, afterwards too. A lock that is renewed is written again
+  after another `lock-warn` seconds.
 - **Remote `SHUTDOWN`** is refused unless `--allow-shutdown` is given.
 - **What clients control** is checked: a database name is checked as an identifier (no path can be made of it), the SQL text and
   parameters are parsed with limits, the JSON and HTTP readers have size limits, and an answer has limits on rows and bytes.

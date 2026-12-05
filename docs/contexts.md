@@ -308,6 +308,39 @@ an id is not a secret (it is in the log), so the identity of a client is a **cli
   computer, or with tokens that are not tied. Contexts and grants are still what limits the damage of a client that is
   trusted but misused.
 
+### 4.6 Viewer tokens (read only, for looking)
+
+The administrator token reads and writes everything; a context token sees only the contexts of its grants. Neither is right for
+someone who only has to **look** at a database that is in use: a person with Sunset Studio open on the data of a running
+system, a dashboard, a colleague. A context token cannot do it, since rows with no context (the global ones, and every row of
+a database that has no contexts) are above every grant, and the administrator token can change and lock what is in use.
+
+A **viewer token** is the third kind (after the client token and the issuer token):
+
+```
+sunset token create --read-only --label "studio" [--database shop] [--expires 30d] [--client NAME]
+POST /v1/tokens     {"role": "viewer", "label": "studio", "database": "shop", "expires_in": 2592000}
+```
+
+- **What it sees.** Everything, as the administrator does: `ALL` at the start, `SET CONTEXT` to any context and back, the rows of
+  every context and the global ones, `ROW_CONTEXT`, `SHOW CONTEXTS` with the numbers of rows, `SHOW DATABASES` and `USE`,
+  `SHOW LOCKS`, `SHOW MEMORY`, `SHOW TRANSACTIONS`, `EXPLAIN`.
+- **What it may not do.** Everything that changes anything, and for that it gets `403 forbidden`, never `sql_error`: `INSERT`,
+  `UPDATE`, `DELETE`, `MOVE` and `LOCK` (the context is in the read mode wherever it goes: "the context 'ALL' is read only"),
+  every statement that changes the schema, the databases, the contexts, the lists or the views, and `SHOW SERVER SETTINGS` and
+  `SET SERVER`. It makes no tokens and reads none (`GET` and `POST /v1/tokens` are `403`), and `SHUTDOWN` stays refused
+  for clients.
+- **How it is made.** A session of a viewer is an administrator's with a flag (`ContextState.read_only`) that keeps the mode at
+  read, and the engine refuses the statements of the administrator that are not for reading. The login says
+  `"admin": true, "mode": "read", "read_only": true`; Sunset Studio draws the breadcrumb as "admin, read only", offers no new
+  table, view or list and no editing of definitions, and does not allow editing of values (the same as for a read-only context).
+- **The file.** One line in `tokens` with the role `viewer` and `-` for the grants. It is a version 3 file, but a program from
+  before the viewers refuses a file that has one ("a damaged token line"): upgrade the program before the first viewer token is
+  made. Only the administrator makes a viewer token (an issuer is `403`), and `--database` ties it to one database as for any
+  token. `sunset token list` shows `[read only]`.
+- **What it does not give.** It is not a way to hide data: a viewer sees all of it. For who may see only a part, the grants of a
+  context token are the tool.
+
 ## 5. Sessions and the current context
 
 A session has a **current context** and the **mode** that follows from it. It is state of the session, set at login and
@@ -735,6 +768,7 @@ What it does not give, and what to know:
 | Tokens | one token has a list of grants; issued by the administrator or an issuer inside its ceiling, never for a client id | an id is not a secret; the application in front decides who gets which token |
 | A token and a database | optional `--database`; a token without it works wherever its paths exist | the paths of a token mean something only in the catalog of a database |
 | Issuers | a token that makes client tokens and contexts and opens no sessions; its grants are the ceiling | a front system should not hold the administrator token |
+| Looking without changing | a viewer token: an administrator's session that is read only, made by the administrator, no grants | a context token cannot see the global rows, and the administrator token can change what is in use |
 | Client identity | a client certificate in a register of fingerprints; a token tied to a client works only on that client's connection; the server asks for certificates only while it has clients; `--require-client` makes it a rule | a stolen token alone is then useless, and a server without clients is not changed |
 | Token storage | the file `tokens` holds hashes (SHA-256), never the tokens; the commands and the server share it, and the server reads it again every second | a copy of the file gives no token, and the commands work while a server runs |
 | Ending a token | revoked or expired: `401` from then on, and its sessions end (locks released) within a tick; a session belongs to the token that opened it | a revoked token must not leave a session that works |
