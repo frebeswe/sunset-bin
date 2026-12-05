@@ -832,8 +832,13 @@ data = /srv/sunset/data                      # a server on this computer, found 
   or `-d`.
 - A server with `data` has no address, token or fingerprint in the file: they are found in the data directory, as a plain `sunset` finds
   them. The shell never starts an engine of its own on such a directory: when no server answers it says so.
-- `sunset servers [NAME...]` asks each server (all, or those named) which build it has and what databases, one row for each database,
-  or one row saying why a server could not be reached. `-F` chooses the format as for the shell; `--path` shows where the file is.
+- `sunset servers [NAME...]` asks each server (all, or those named) which build it has, on which computer, and what databases: one row
+  for each database, with the columns `computer` (the physical machine, as the server says it in `SHOW INFO`; empty for a server that
+  did not answer), `db_server` (the name in the file, because a computer can have several Sunset servers and one server is reached
+  from several computers), `where`, `state`, `database` and `transactions`. A server that cannot be reached gets one row, with the reason in a few words in `state` (`not reached`, `refused`, `not trusted`, `file not found`, `no directory`), short enough for a console line; `sunset --server NAME` says the whole reason.
+  A `data` directory that no server has is not an error: its databases are read from the directory, as `SHOW DATABASES` does for
+  databases that are not open, and `state` says `no server running`. Nothing is started, locked or changed, and `--server` still
+  refuses to open such a directory. `-F` chooses the format as for the shell; `--path` shows where the file is.
 - **The file never holds a token**, only where it is, so it can be copied and kept in a repository. It is read strictly, like
   `server.conf`: an unknown setting, a name that is given twice or a section without `connect` or `data` is refused with its line.
   Starting a server from the file, or opening an SSH tunnel for it, is not done: a tunnel is the job of `ssh`.
@@ -858,7 +863,7 @@ data = /srv/sunset/data                      # a server on this computer, found 
 | Group commit | off by default; `group-commit-ms` holds the answers of writes and syncs once | it helps many writers and hurts one |
 | Running the server | in a console (`sunset serve`), with an example systemd unit; on Windows by the Task Scheduler or NSSM | a service wrapper is the operating system's job |
 | Finding the server | a local `sunset` connects by itself to a server on the same data directory; a remote one needs `--connect` | the local shell keeps working while a server runs, and nothing connects to another computer unasked |
-| Servers with names | a file `servers` of sections (`connect` or `data`, token file, fingerprint, database), `--server NAME` and `sunset servers`; never a token in the file, never an engine started on a `data` directory | one word instead of five options, and the file can be shared and kept in a repository |
+| Servers with names | a file `servers` of sections (`connect` or `data`, token file, fingerprint, database), `--server NAME` and `sunset servers`; never a token in the file, never an engine started on a `data` directory; the overview names the computer and the server in separate columns, and lists the databases of a directory that has no server by reading it | one word instead of five options, and the file can be shared and kept in a repository; a server is not a computer; a stopped server's databases are still there to see |
 
 ## 11. Not included
 
@@ -882,7 +887,7 @@ data = /srv/sunset/data                      # a server on this computer, found 
   requests, stopping, and ten clients on ten connections that lock two rows in random order, so that deadlocks and lock timeouts happen,
   and whose answers add up exactly to the final values); `test_serve.c` (the options, `server.json`, `--connect` targets, `server.conf`);
   `test_settings.c`; `test_servers.c` (the file of servers: every setting, `~`, what is refused and on which line, the overview of
-  servers that do not answer). `make servers-test` runs `sunset servers` and `sunset --server` against two real servers.
+  servers that do not answer, and of a data directory without a server). `make servers-test` runs `sunset servers` and `sunset --server` against two real servers.
 - **The clients.** `tests/test_client.c` (login errors, statements and types, reconnecting after the server closed the connection,
   session expiry, waiting, lock timeout, cancel, closing releases locks, TLS), `test_backend.c`, `test_console.c` (the policy matches the
   page, and rules such as no `innerHTML` and no storage), `test_sha256.c`, and `make browser-test`, which drives the real page in headless
