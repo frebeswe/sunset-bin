@@ -187,7 +187,9 @@ value:             u8 tag  0 = NULL
   them, to a new file that replaces the old one atomically (section 6.2). A load of a version 1 file does the same, to write it as
   version 2.
 
-**Loading.** The whole file is read into memory when the database is opened, row by row, and the rows are sorted by row id (an
+**Loading.** The whole file is read into memory when the database is opened, one record at a time (the file itself is never in
+memory beside the rows: a table file of 2 GB would otherwise take 2 GB more while it is read, and an index file is put into its
+blocks as it is read, not collected first), and the rows are sorted by row id (an
 update puts the new record last, so file order is not row id order). Each row remembers where its record is in the file, which is
 what makes a delete or an update able to mark the old record dead without searching. Two things in a file are repaired by the load:
 
