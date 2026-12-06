@@ -36,7 +36,7 @@ sunset (no arguments) ───────────────────�
 | `sunset` | Opens the data directory directly and runs the shell, or connects to a server that has it (section 9.2). |
 | `sunset serve` | Owns the data directory, listens on a port, serves the API and Sunset Studio. |
 | `sunset --connect host:port` | The shell, with the statements run on a server. |
-| `sunset --server name`, `sunset servers` | The same for a server that has a name in the file of servers (section 9.5), and the list of those servers. |
+| `sunset --server name`, `sunset databases` | The same for a server that has a name in the file of servers (section 9.5), and the list of those servers. |
 
 **The engine thread** runs the statements that change anything, one at a time, so the engine needs no internal locking and
 every statement is atomic with respect to the others. The cell locks below are about *waiting and ordering between
@@ -525,6 +525,17 @@ memory-limit = 4096     # the rows and indexes may take 4 GiB; a statement that 
   case: there is no cache to size. The limit gives a clear error that the client sees and the administrator can act on, instead of
   a server that is killed in the middle of a write. Set it a little below the memory that the server may use, and leave room for
   what is not counted (`other` in `SHOW MEMORY`).
+- **`SHOW MEMORY` has `mb` as well as `bytes`**: the same figure in megabytes (MiB), to three decimals. It is the RAM. With a
+  database selected in the session only that database is told (with the process, the answers, the limit and `other`), and with
+  none selected every open database is. `SHOW MEMORY TABLES` and `SHOW MEMORY INDEXES` give only those rows of the database or
+  databases, and their total (no process rows). The limit is held against all the open databases, whatever is shown.
+- **`SHOW STORAGE`** is the other side, the disk: a row for the selected database, or for each database of the data directory
+  (open or not) when none is selected, with `block_size` (the file system's, in bytes), `total_mb`, `tables_mb`, `catalog_b`,
+  `contexts_b` and `indexes_mb`, and the blocks of each (`total_blk`, `tables_blk`, `catalog_blk`, `contexts_blk`,
+  `indexes_blk`). It adds up the files (`.tbl`, `catalog`, `contexts`, `.idx`); `total` is every file in the directory, so a
+  journal that a crash left is in it and in none of the parts. Blocks are what the file system has given the files (whole
+  blocks; on Windows the size rounded up to 4096). Only the administrator may run it (as `SHOW MEMORY`). The index files are
+  written when a database is closed, so for an open database the indexes are what the last closing wrote.
 - **It changes at once**: `SET SERVER 'memory-limit' = 4096;`, also saved in `server.conf`. Lowering it below what is held takes
   nothing away; it stops what would grow, until something is deleted. `SHOW MEMORY` has the rows `limit` and `free` when there is
   a limit.
@@ -832,10 +843,12 @@ data = /srv/sunset/data                      # a server on this computer, found 
   or `-d`.
 - A server with `data` has no address, token or fingerprint in the file: they are found in the data directory, as a plain `sunset` finds
   them. The shell never starts an engine of its own on such a directory: when no server answers it says so.
-- `sunset servers [NAME...]` asks each server (all, or those named) which build it has, on which computer, and what databases: one row
+- `sunset databases [NAME...]` (`sunset servers` is the older name and works too) asks each server (all, or those named) which build it has, on which computer, and what databases: one row
   for each database, with the columns `computer` (the physical machine, as the server says it in `SHOW INFO`; empty for a server that
-  did not answer), `db_server` (the name in the file, because a computer can have several Sunset servers and one server is reached
-  from several computers), `where`, `state`, `database` and `transactions`. A server that cannot be reached gets one row, with the reason in a few words in `state` (`not reached`, `refused`, `not trusted`, `file not found`, `no directory`), short enough for a console line; `sunset --server NAME` says the whole reason.
+  did not answer), `name` (the name in the file, which is what `--server` takes: a computer can have several Sunset servers, one server is reached
+  from several computers, and one server can have several names, for instance one for each token), `where`, `state`, `database` and `transactions`. A server that cannot be reached gets one row, with the reason in a few words in `state` (`not reached`, `refused`, `not trusted`, `file not found`, `no directory`), short enough for a console line; `sunset --server NAME` says the whole reason.
+  In a table `where` is made to fit the terminal: the home directory is written `~` and a long directory loses its middle
+  (`data ~/.../data/sunset`); `-F json` and the other formats keep the whole path.
   A `data` directory that no server has is not an error: its databases are read from the directory, as `SHOW DATABASES` does for
   databases that are not open, and `state` says `no server running`. Nothing is started, locked or changed, and `--server` still
   refuses to open such a directory. `-F` chooses the format as for the shell; `--path` shows where the file is.
@@ -863,7 +876,7 @@ data = /srv/sunset/data                      # a server on this computer, found 
 | Group commit | off by default; `group-commit-ms` holds the answers of writes and syncs once | it helps many writers and hurts one |
 | Running the server | in a console (`sunset serve`), with an example systemd unit; on Windows by the Task Scheduler or NSSM | a service wrapper is the operating system's job |
 | Finding the server | a local `sunset` connects by itself to a server on the same data directory; a remote one needs `--connect` | the local shell keeps working while a server runs, and nothing connects to another computer unasked |
-| Servers with names | a file `servers` of sections (`connect` or `data`, token file, fingerprint, database), `--server NAME` and `sunset servers`; never a token in the file, never an engine started on a `data` directory; the overview names the computer and the server in separate columns, and lists the databases of a directory that has no server by reading it | one word instead of five options, and the file can be shared and kept in a repository; a server is not a computer; a stopped server's databases are still there to see |
+| Servers with names | a file `servers` of sections (`connect` or `data`, token file, fingerprint, database), `--server NAME` and `sunset databases`; never a token in the file, never an engine started on a `data` directory; the overview names the computer and the server in separate columns, and lists the databases of a directory that has no server by reading it | one word instead of five options, and the file can be shared and kept in a repository; a server is not a computer; a stopped server's databases are still there to see |
 
 ## 11. Not included
 
@@ -887,7 +900,7 @@ data = /srv/sunset/data                      # a server on this computer, found 
   requests, stopping, and ten clients on ten connections that lock two rows in random order, so that deadlocks and lock timeouts happen,
   and whose answers add up exactly to the final values); `test_serve.c` (the options, `server.json`, `--connect` targets, `server.conf`);
   `test_settings.c`; `test_servers.c` (the file of servers: every setting, `~`, what is refused and on which line, the overview of
-  servers that do not answer, and of a data directory without a server). `make servers-test` runs `sunset servers` and `sunset --server` against two real servers.
+  servers that do not answer, and of a data directory without a server). `make servers-test` runs `sunset databases` and `sunset --server` against two real servers.
 - **The clients.** `tests/test_client.c` (login errors, statements and types, reconnecting after the server closed the connection,
   session expiry, waiting, lock timeout, cancel, closing releases locks, TLS), `test_backend.c`, `test_console.c` (the policy matches the
   page, and rules such as no `innerHTML` and no storage), `test_sha256.c`, and `make browser-test`, which drives the real page in headless

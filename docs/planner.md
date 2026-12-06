@@ -56,7 +56,14 @@ entries of one block and not half of all of them:
   full;
 - a block that gets very small is joined to its neighbour.
 
-A built or loaded index is made of full blocks. The memory of an index is about 72 bytes an entry with one `INT` column.
+A built or loaded index is made of full blocks.
+
+An entry is a header of 24 bytes (row id, stamp and the number of values of the key) with the values of the key right after it, in the
+same block, so an entry costs no allocation of its own: 40 bytes with one `INT` column, and 24 + 16 for each further column (a list of
+entries is a list of that many bytes each, not an array of a C type). The texts in the keys are kept once in each index (`src/strpool.c`):
+the keys of an index repeat the same few texts, a market or an interval, a million times, and a key points at the shared copy. A column
+whose first 2 048 texts are mostly new (a name, a number as text) is not shared from then on, because the pool would only cost room. On a
+table of a million rows with an index on `(market, tf, ts)` this is 72 bytes an entry, and 168 before.
 
 ### 3.2 Positions
 

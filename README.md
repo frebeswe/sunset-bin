@@ -20,7 +20,7 @@ What sets Sunset apart:
 - **Fast on many cores.** Long queries run on reader threads and large scans are divided among idle threads ([parallel readers](docs/parallel-readers.md)).
 - **Output as** table, CSV, JSON, JSON Lines, YAML or XML.
 - **Help built in:** `help` with examples, Tab completion that knows the SQL grammar, and a demo database (`sunset --demo`).
-- **Held in memory while open,** with a limit you can set, so it suits small and medium-sized data sets.
+- **An in-memory database.** All of a database is held in RAM while it is open: reads never wait for the disk, and the data has to fit in memory, with a limit you can set (a table of a million rows with ten columns and two indexes takes about 330 MB; the whole story is in the README of the source, under "An in-memory database").
 - **Free software:** AGPL-3.0 or later.
 
 This repository holds the programs, ready to run, and the documentation. Nothing has to be installed or built: one file is

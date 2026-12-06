@@ -10,8 +10,10 @@ journal that makes a transaction lasting is described in `docs/transactions.md`,
 
 ## 1. Purpose and scope
 
-A database is held **in memory** while it is open: every row of every table, and every index. The files are what survives. The
-design follows from that:
+A database is held **in memory** while it is open: every row of every table, and every index. The files are what survives. (The
+rows of a stored table are kept packed, one block of memory for the values of a row, and an index keeps the texts of its keys once:
+`src/rowpack.c` and `src/strpool.c`. On a table of a million rows with ten columns and two indexes that is 330 MB, where the
+values as plain `Value`s with an allocation for each text took 575 MB.) The design follows from that:
 
 - **Nothing that was answered is lost.** A statement that changes rows is written to its table file and synced before it is
   answered. A server that is killed (`kill -9`, the task manager) loses nothing that a client was told had worked.
@@ -56,6 +58,11 @@ The format of the files is little endian throughout. A database can hold as much
   to the server that has it: `docs/remote.md`, section 9.2). The operating system releases the lock when the process ends, also
   after a crash, so there is no stale lock to remove. Do not point `-d` at a directory that another operating system also opens
   (a Windows program on `\\wsl$\...`): the lock is not reliable between the two.
+- **`SHOW STORAGE` tells what the files take.** For the selected database, or for each database of the directory (open or not)
+  when none is selected, it adds up the sizes of the files: `total_mb` is every file in the directory of the database, and
+  `tables_mb` (`.tbl`), `catalog_b`, `contexts_b` (bytes) and `indexes_mb` (`.idx`) are the parts, with the whole blocks that the
+  file system has given each (`_blk`, of `block_size` bytes). The index files are written when the database is closed
+  (section 5), so for an open database the indexes are what the last closing left. `SHOW MEMORY` is the RAM, and this is the disk.
 - **All the files that are replaced are replaced the same way** (section 6.2).
 
 ## 3. A database is its text files
@@ -319,6 +326,8 @@ each restart (section 12).
 | Question | Decision | Why |
 |---|---|---|
 | Where the data lives | all of it in memory while a database is open; the files are the durable form | reads need no I/O and no cache; the memory limit makes the size of the data explicit |
+| How a row is held in memory | the values of a row of a stored table are one packed block (a type and 8 bytes for each column, and the texts after them); a table that a statement makes keeps its rows as arrays of values | 363 bytes a row became 235 on a table of ten columns, and a scan reads next to nothing that it does not need; the code outside table.c reads a row through `row_get` and `row_vals`, so the layout is table.c's own |
+| How an index holds its keys | the key values follow the entry in the same block, and the texts of the keys are kept once in each index (a column whose texts are mostly new is not shared) | an entry with one INT is 40 bytes and not 72, and a million entries with the same few texts cost no text at all |
 | How rows are stored | a heap file: records appended, a record killed by clearing one byte, compaction at close | writing is one append; no page structure; recovery is one pass |
 | When a statement is answered | after its table file is synced; with group commit, after the sync that the window shares | nothing that was answered can be lost |
 | What defines a database | its two text files, `catalog` (the structure, with lists and views) and `contexts`; the table files hold only rows; the index files are a cache | a schema can be copied, read and written by hand, and an index can never be wrong in a way that matters |
