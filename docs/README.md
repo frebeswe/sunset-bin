@@ -28,6 +28,7 @@ every setting. The design documents explain what the reference does not.
 | [clients.md](clients.md) | The clients for programming languages in `clients/`: what they do for a program (login, keeping the session, logging in again, errors, transactions, parameters, many rows as arrays), why there is one thin client for each language, the Python client, and what reading 1 000 000 rows costs. |
 | [contexts.md](contexts.md) | Keeping the data of different parties apart in one database: contexts, shared tables, tokens and grants, issuers, registered clients, and how lookup lists and foreign keys behave in contexts. |
 | [transactions.md](transactions.md) | The three levels of transactions of a database, what other sessions see, how two transactions keep apart, and how a commit is made lasting. |
+| [queue.md](queue.md) | Statements that the server runs by itself: `BY QUEUE` and its schedules, `CREATE JOB`, the tables `$queue` and `$queue_runs`, whose rights a job runs with, what happens when a run fails, is blocked or is cut off, the settings, and the panel of the queue in Sunset Studio. |
 
 ### The language
 

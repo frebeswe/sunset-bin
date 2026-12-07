@@ -328,8 +328,9 @@ answer of rows says its characters: `{"format": "csv", "csv_delimiter": ";", "cs
 All of them but the header size and the expression depth are options of `sunset serve` and settings (`--max-rows`,
 `--max-answer`, `--max-body`, `--statement-timeout`, `--header-timeout`, `--idle-timeout`, `--session-timeout`,
 `--lock-timeout`, `--lock-timeout-max`, `--hold-limit`, `--lock-warn`, `--transaction-timeout`, `--max-connections`, `--max-per-address`,
-`--max-sessions`, `--memory-limit`, `--max-pending-answers`). Chunked request bodies are not supported (`411`); answers always
-have a `Content-Length`.
+`--max-sessions`, `--memory-limit`, `--max-pending-answers`), and so are the three of the queue (`--queue-keep`,
+`--queue-keep-failed`, `--queue-max-run`: `docs/queue.md`, section 5). Chunked request bodies are not supported (`411`);
+answers always have a `Content-Length`.
 
 ### 5.5 The settings of the server
 
@@ -350,9 +351,9 @@ is an error (`--init-config` makes it), and `--init-config` does not replace a f
 
 The file is read when the server starts. Each line is `name = value`; a line that starts with `#` is a comment, and a value may
 be in double quotes. The names are those of the flags without the dashes: `listen`, `tls-cert`, `tls-key`, `insecure-http`,
-`allow-shutdown`, `require-client` (yes or no), `log`, the limits of section 5.4, and settings that are in the file only, with
-no flag: `cpu-affinity`, `cpu-priority`, `group-commit-ms` (section 5.6), `io-threads` (section 5.8) and `read-threads`
-(section 5.10). The numbers are in the unit of the flag (seconds, kilobytes, megabytes). A path that is not absolute is taken
+`allow-shutdown`, `require-client`, `queue` (yes or no; `queue` runs the statements queued with `BY QUEUE`,
+`docs/queue.md`), `log`, the limits of section 5.4, and settings that are in the file only, with no flag: `cpu-affinity`, `cpu-priority`,
+`group-commit-ms` (section 5.6), `io-threads` (section 5.8) and `read-threads` (section 5.10). The numbers are in the unit of the flag (seconds, kilobytes, megabytes). A path that is not absolute is taken
 from the data directory.
 
 What is in force is decided in this order, the strongest first:
@@ -387,7 +388,7 @@ like a line of the file, and then:
   it is not there), so that what runs and what the file says agree; the log has a line about the change;
 - `cpu-affinity`, `cpu-priority`, `io-threads` and `read-threads` are set when the server starts and need a restart;
 - the settings that decide where and how the server is reached or who may do what (`listen`, `tls-cert`, `tls-key`, `log`,
-  `insecure-http`, `allow-shutdown`, `require-client`) are **refused** while the server runs, with a message that says to change
+  `insecure-http`, `allow-shutdown`, `require-client`, `queue`) are **refused** while the server runs, with a message that says to change
   the file and restart: a prompt that can be reached over a network must not be able to open the server to the network or
   switch off encryption;
 - a setting that the server was started with a **flag** for is changed and saved too, but the flag wins again after a restart,
@@ -805,6 +806,8 @@ its requests go one after the other, since a session may have one request in fli
 - **The panel of locks.** A button opens a panel with the answer of `SHOW LOCKS` (table, key, column, client, seconds, and whether the lock
   is the session's own). It is asked again after every `LOCK`, `UNLOCK`, `UPDATE`, `DELETE` and `DROP` of the page and every five seconds,
   as a background request that does not stop the page from being used.
+- **The panel of the queue.** *Show queue* opens the jobs of the database, with Run, Pause or Resume and Cancel, their statements and
+  latest runs, and **Create the queue** and **+ New job** (`docs/queue.md`, section 7).
 - **Formats.** The page asks for `format` `csv`, `json`, `jsonl`, `yaml` or `xml` and shows the text as it is. In the `table` format it
   asks for rows and draws its own table.
 - **Contexts and transactions** have their own parts: the breadcrumb and the Context dropdown (`docs/contexts.md`, section 10), and the

@@ -512,8 +512,11 @@ that were written without a context get one, and how a client with access to two
   insert, `MOVE` and delete, and never written to a file. A statement that has no key to search for reads the rows of the
   contexts that it sees through it, and not the whole table: `scan_by_context` collects the row ids of those contexts, sorts
   them into row id order and looks the rows up. It is not used when the administrator is in `ALL` (everything is seen), or
-  when the contexts hold half of the table or more (reading the table is as quick). A bulk delete (more than 16 rows) builds
-  the index again instead of taking the rows out one by one. The counts of `SHOW TABLES` come from it.
+  when the contexts hold half of the table or more (reading the table is as quick). A delete takes its rows out of the index
+  one by one. It builds the index again instead when more than an eighth of the table goes (and more than 16 rows), or when
+  the rows that have gone have left the blocks less than a quarter full on the average. Building costs time for every row that
+  stays: building for any delete of more than 16 rows made a delete of 100 rows in a table of a million take 65 ms instead of
+  7. The counts of `SHOW TABLES` come from the index.
 - **Measured** (`make bench-contexts`: 1 000 leaf contexts with 100 rows each, in one table of 100 000 rows, one statement at a
   time, a laptop under WSL; the time of one statement):
 
