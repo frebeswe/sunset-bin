@@ -195,9 +195,10 @@ A server with `queue = on` looks at the queue once a second, in the loop that al
 of `next_run`, and runs it **from its first statement to its last in one turn of the engine**: no statement of a session runs in
 between, and between two jobs the engine goes back to the requests of the sessions. Each statement has the time limit of
 `queue-max-run` (default 30 seconds), and not the `statement-timeout` of the statements of the sessions; one that is stopped has
-changed nothing and its run has failed. The others wait while the job runs, for its statements together. A heavy job should
-stay under `session-timeout` (60 seconds): the server does not read the requests of the others while a job runs, and a session
-that has been quiet that long can be ended, with its locks.
+changed nothing and its run has failed. The others wait while the job runs, for its statements together. The server does not read
+their requests meanwhile, so **no session expires and no transaction is rolled back for being idle while a job runs**, and that
+time does not count for `session-timeout` or `transaction-timeout` afterwards, as for any statement that keeps the engine busy
+(`docs/remote.md`, section 3). A client may still have a time limit of its own for an answer.
 
 When a run ends the next run of a recurring job is worked out from the time the run **was due**, not the time it ended, so a
 run that was late does not move the rest (`EVERY DAY AT 13:00` run at 13:20 is next due at 13:00 the next day). A run that
@@ -266,8 +267,9 @@ runs the queue there; the jobs wait until a server with `queue = on` opens the d
 a minute, and so only by a server with `queue = on`. The runs go first, by the time they ended; a one-time job goes when it is
 as old and **no run of it is left**. So a job that was cut off long ago is kept from when it was found to be, and no history
 outlives its job: the number of a job that is gone can be given to a new one (a counter starts above the highest number
-that is there, `docs/values.md`). The runner looks for databases that have a queue every 30 seconds, so a queue that `INIT QUEUE` has just made is
-found within half a minute, and a job that was queued is run within a second of its time.
+that is there, `docs/values.md`). A queue that `INIT QUEUE` makes is known to the runner at once (it also looks through the
+databases for queues every 30 seconds, for one that came in another way), and a job that was queued is run within a second of
+its time.
 
 ## 6. Two cases
 
@@ -322,7 +324,7 @@ with `SELECT` as before.
 | A run that was missed? | Run once, then the next in the future. | A job that was off for a month is not run thirty times. |
 | How long is it kept? | Done 7 days, failed and interrupted 30, in days, `0` for ever. | What went well is read soon or never; what failed may wait for a person. Whole numbers in one unit, as the other settings. |
 | Do others get in between the statements of a job? | No: a job is run in one turn of the engine. | A row that becomes old, or done, after an `INSERT` has copied the rows would be removed by the `DELETE` without having been copied. A transaction does not stop that: it sees what others have committed. |
-| How long may a job run? | `queue-max-run`, 30 seconds for each statement; its own setting. | The others wait while it runs, so the default is that of `statement-timeout` and under `session-timeout`. A server with a heavy job at night raises it without raising the limit of the statements of the clients. |
+| How long may a job run? | `queue-max-run`, 30 seconds for each statement; its own setting. | The others wait while it runs, so the default is that of `statement-timeout`. A server with a heavy job at night raises it without raising the limit of the statements of the clients. |
 | A run that is blocked by a lock? | Deferred a minute, five times, then failed. | A person who holds a cell for a minute should not make the job fail, and one who holds it for an hour should be told. |
 | `BIWEEKLY`? | Every second week, from the week of `FROM` (or of the queueing). | The two weeks have to be counted from somewhere, and that is the one place that can be said in words. |
 | How is a job made in Sunset Studio? | A `CREATE JOB` in the SQL editor, not a form. | A job is statements, which are written in the editor, and the schedules are words that the help lists. A form would be a second way to write both. |

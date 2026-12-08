@@ -117,6 +117,7 @@ footer { margin-top: 56px; color: var(--muted); font-size: 13px; max-width: 74ch
     <li><a href="#fks">Främmande nycklar</a></li>
     <li><a href="#locks">Lås</a></li>
     <li><a href="#transactions">Transaktioner</a></li>
+    <li><a href="#queue">Kön</a></li>
     <li><a href="#contexts">Kontexter</a></li>
     <li><a href="#server">Server och klienter</a></li>
     <li><a href="#recipes">Recept</a></li>
@@ -224,6 +225,7 @@ id,name,price
       <li><strong>Mallar.</strong> En tabell som du klickar på blir vald: den får den orange ringen, och knapparna <em>select</em>, <em>insert</em>, <em>update</em> och <em>delete</em> skriver en sats för den i satsrutan, med tabellens kolumner och nyckel. Nyckelns värde lämnas tomt för dig att fylla i, och markören står där. Nyckeln är primärnyckeln, annars ett unikt index, annars alla kolumner.</li>
       <li><strong>Edit mode.</strong> I tabellformatet kan du klicka på en cell för att låsa och ändra den, lägga till en rad eller ta bort en. Cellen förblir låst för andra tills du sparar eller avbryter. <em>Edit row</em> låser hela raden och öppnar alla dess celler: ändra flera, och <em>Save row</em> skriver dem tillsammans och släpper raden. En kolumn som använder en lista, eller som refererar till en annan tabell, är en rullista med de värden den kan ha.</li>
       <li><strong>Show locks.</strong> En panel med varje låst cell i databasen: vem som håller den och hur länge. En cell som någon annan har låst är röd, en som du håller är gul. <em>Unlock all</em> släpper dina.</li>
+      <li><strong>Show queue.</strong> En panel med databasens jobb: status, schema, nästa och senaste körning. Klicka på ett jobbs nummer för att se satserna och de senaste körningarna. <em>Run</em>, <em>Pause</em>, <em>Resume</em> och <em>Cancel</em> visas för den som får använda dem, <em>+ New job</em> skriver en <code>CREATE JOB</code> i SQL-editorn, och <em>Create the queue</em> (administratören) finns för en databas utan kö. Se <a href="#queue">Kön</a>.</li>
       <li><strong>Output format.</strong> Sidans egen tabell, eller den text som servern gör i ett annat format.</li>
       <li><strong>Trace.</strong> Ett svart fönster med varje sats som sidan skickar, som en terminal visar dem. <em>Show reads</em> lägger till de <code>SELECT</code> som sidan gör själv, <em>Show timing</em> lägger till tid och varaktighet för varje sats, och <em>Copy</em> lägger det du har markerat i fönstret på klippbordet. Token finns aldrig i det.</li>
       <li><strong>Prompt.</strong> Skalet i sidan, i samma session som sidan: prompten visar databas, kontext och en öppen transaktion (<code>sunset(shop*@acme)&gt;</code>), Enter kör en hel sats, Tab kompletterar, pil upp och ned bläddrar bland det du skrivit, och <code>help</code>, <code>format</code>, <code>clear</code> och <code>quit</code> fungerar som i skalet. <code>USE</code> i prompten väljer sidans databas, och det du ändrar i sidan (databas, kontext, Begin, Commit, Rollback) skrivs i prompten som det kommando som gör det.</li>
@@ -610,6 +612,42 @@ SHOW TRANSACTIONS;                               -- databasens öppna (administr
     </ul>
   </section>
 
+  <section id="queue">
+    <h2>Kön</h2>
+    <p class="sum">Satser som servern kör av sig själv: en gång, vid en tidpunkt eller återkommande. Varje databas som ska ha jobb får en kö med <code>INIT QUEUE</code>, och jobben körs av en server med <code>queue = on</code> (<code>sunset serve --queue</code>, eller raden i <code>server.conf</code>).</p>
+<pre class="syn">INIT QUEUE;                                   -- administratören, en gång för en databas
+DELETE FROM forecasts WHERE created &lt; NOW - 100 BY QUEUE;              -- en gång, så snart det går
+DELETE FROM forecasts WHERE created &lt; NOW - 100
+    BY QUEUE WEEKLY ON MON AT 04:00 NAMED purge;                       -- varje måndag
+CREATE JOB archive DAILY AT 03:00 AS (        -- flera satser som ett jobb, med samma NOW
+    INSERT INTO orders_archive SELECT * FROM orders WHERE created &lt; NOW - 365;
+    DELETE FROM orders WHERE created &lt; NOW - 365
+);
+SHOW QUEUE;                                   -- jobben: status, nästa körning, senaste fel
+SHOW QUEUE HISTORY [n];                       -- de senaste körningarna
+RUN QUEUE purge;                              -- så snart det går, utöver schemat
+PAUSE QUEUE purge;   RESUME QUEUE purge;      -- jobbets nummer går också bra
+CANCEL QUEUE purge;                           -- tar bort jobbet och dess körningar
+DROP QUEUE;                                   -- tar bort kön med alla jobb</pre>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Schema</th><th>Körs</th></tr></thead>
+      <tbody>
+        <tr><td>(inget), <code>ONCE</code></td><td>en gång, så snart det går</td></tr>
+        <tr><td><code>AT '2026-12-24T09:00:00Z'</code></td><td>en gång, vid den tidpunkten</td></tr>
+        <tr><td><code>EVERY 15 MINUTES</code>, <code>EVERY 6 HOURS</code></td><td>med det mellanrummet</td></tr>
+        <tr><td><code>DAILY AT 13:00</code>, <code>EVERY 3 DAYS AT 13:00</code></td><td>varje dag, eller var tredje</td></tr>
+        <tr><td><code>MON, FRI AT 04:00</code>, <code>WEEKLY ON MON AT 04:00</code>, <code>BIWEEKLY ON MON</code></td><td>de dagarna, eller varannan vecka</td></tr>
+        <tr><td><code>MONTHLY ON 1 AT 03:00</code>, <code>MONTHLY ON LAST</code></td><td>den dagen i månaden</td></tr>
+      </tbody>
+    </table></div>
+    <ul>
+      <li>Tiderna är <strong>UTC</strong>; en förskjutning kan följa tiden (<code>AT 04:00+01:00</code>). <code>FROM '2027-01-01'</code> efter ett schema säger när det börjar.</li>
+      <li>Ett jobb består av <code>INSERT</code>, <code>UPDATE</code> och <code>DELETE</code>, och körs med de rättigheter som den som lade in det hade då.</li>
+      <li><strong>De andra väntar medan ett jobb körs</strong>, så ett tungt jobb körs bäst när få arbetar. En sats i ett jobb får ta <code>queue-max-run</code> sekunder (30).</li>
+      <li>I en databas med transaktioner blir allt i jobbet gjort eller inget. En körning som misslyckas, eller som avbröts av att servern stoppades, körs inte om av sig själv: <code>RUN QUEUE</code> försöker igen.</li>
+      <li>Ett engångsjobb som lyckats sparas i 7 dagar, ett som misslyckats i 30. Mer i <a href="queue.md">queue.md</a>.</li>
+    </ul>
+  </section>
   <section id="contexts">
     <h2>Kontexter</h2>
     <p class="sum">En databas, hållen isär för flera parter. Motorn sköter uppdelningen, så en sats som glömmer ett <code>WHERE</code> läcker ingenting.</p>

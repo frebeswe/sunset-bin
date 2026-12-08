@@ -116,6 +116,8 @@ footer { margin-top: 56px; color: var(--muted); font-size: 13px; max-width: 74ch
     <li><a href="#lists">Lookup lists</a></li>
     <li><a href="#fks">Foreign keys</a></li>
     <li><a href="#locks">Locks</a></li>
+    <li><a href="#transactions">Transactions</a></li>
+    <li><a href="#queue">The queue</a></li>
     <li><a href="#contexts">Contexts</a></li>
     <li><a href="#server">Server and clients</a></li>
     <li><a href="#recipes">Recipes</a></li>
@@ -223,6 +225,7 @@ id,name,price
       <li><strong>Templates.</strong> A table that you click is chosen: it gets the orange ring, and the buttons <em>select</em>, <em>insert</em>, <em>update</em> and <em>delete</em> write a statement for it in the statement box, with the columns and the key of the table. The value of the key is left empty for you to fill in, and the cursor is there. The key is the primary key, or else a unique index, or else all of the columns.</li>
       <li><strong>Edit mode.</strong> In the table format, click a cell to lock it and change it, add a row, or delete one. The cell stays locked for others until you save or cancel. <em>Edit row</em> locks the whole row and opens all its cells: change several, and <em>Save row</em> writes them together and lets go of the row. A column that uses a list, or refers to another table, is a drop-down with the values that it can have.</li>
       <li><strong>Show locks.</strong> A panel with every locked cell of the database: who holds it and for how long. A cell locked by someone else is red, one that you hold is yellow. <em>Unlock all</em> lets go of yours.</li>
+      <li><strong>Show queue.</strong> A panel with the jobs of the database: state, schedule, next and last run. Click the number of a job to see its statements and latest runs. <em>Run</em>, <em>Pause</em>, <em>Resume</em> and <em>Cancel</em> are shown to those who may use them, <em>+ New job</em> writes a <code>CREATE JOB</code> in the SQL editor, and <em>Create the queue</em> (the administrator) is there for a database without one. See <a href="#queue">The queue</a>.</li>
       <li><strong>Output format.</strong> The page's own table, or the text that the server makes in another format.</li>
       <li><strong>Trace.</strong> A black window with every statement that the page sends, the way a terminal shows them. <em>Show reads</em> adds the <code>SELECT</code>s that the page makes for itself, <em>Show timing</em> adds the time and duration of each statement, and <em>Copy</em> puts what you have marked in the window on the clipboard. The token is never in it.</li>
       <li><strong>Prompt.</strong> The shell of sunset in the page, in the same session as the page: the prompt says the database, the context and an open transaction (<code>sunset(shop*@acme)&gt;</code>), Enter runs a whole statement, Tab completes, the arrows go through what was typed, and <code>help</code>, <code>format</code>, <code>clear</code> and <code>quit</code> work as in the shell. <code>USE</code> in the prompt chooses the database of the page, and what you change in the page (the database, the context, Begin, Commit, Rollback) is written in the prompt as the command that does it.</li>
@@ -588,6 +591,62 @@ SHOW LOCKS [table];                           -- who holds what, and for how lon
     </ul>
   </section>
 
+  <section id="transactions">
+    <h2>Transactions</h2>
+    <p class="sum">Several changes as one: kept together with <code>COMMIT</code>, taken back together with <code>ROLLBACK</code>, and seen by nobody else before they are kept. Each database chooses whether it has transactions.</p>
+<pre class="syn">ALTER DATABASE shop SET TRANSACTIONS OPTIONAL;   -- OFF (the default) | OPTIONAL | ALWAYS
+BEGIN;                                           -- OPTIONAL: the changes that follow are one
+UPDATE account SET balance = balance - 30 WHERE id = 1;
+UPDATE account SET balance = balance + 30 WHERE id = 2;
+COMMIT;                                          -- or ROLLBACK
+SHOW TRANSACTION;                                -- open?, since when, how many changes
+SHOW TRANSACTIONS;                               -- the open ones of the database (the administrator)</pre>
+    <ul>
+      <li><strong>OFF</strong>: every statement is kept at once, and <code>BEGIN</code> is refused. <strong>OPTIONAL</strong>: the same until <code>BEGIN</code>. <strong>ALWAYS</strong>: the first change begins a transaction by itself, and nothing is kept before <code>COMMIT</code>.</li>
+      <li>Others see the rows as they were committed; a transaction sees its own changes.</li>
+      <li>A transaction holds the cells that it changes until it ends: another session can change the other cells of the row, and waits for a held one. A row that the transaction inserts, deletes or locks is held whole.</li>
+      <li><code>COMMIT</code> checks the unique keys, the foreign keys and the <code>WITH CHECK OPTION</code> of a view again. If a check fails the <code>COMMIT</code> is refused and the transaction stays open.</li>
+      <li>DDL (<code>CREATE</code>, <code>ALTER</code>, <code>DROP</code>), <code>SET CONTEXT</code> and <code>USE</code> of another database are refused while a transaction is open. A statement that fails changes nothing, and the transaction goes on.</li>
+      <li>When the session ends its transaction is rolled back, and so is one that has been idle for longer than <code>transaction-timeout</code> (10 minutes).</li>
+      <li>The shell shows an open transaction in its prompt (<code>sunset(shop*)&gt;</code>) and asks at <code>quit</code>. Sunset Studio has a bar with <em>Begin</em>, <em>Commit</em> and <em>Rollback</em>, and the administrator chooses the level beside the database. More in <a href="transactions.md">transactions.md</a>.</li>
+    </ul>
+  </section>
+  <section id="queue">
+    <h2>The queue</h2>
+    <p class="sum">Statements that the server runs by itself: once, at a time, or again and again. Each database that is to have jobs gets a queue with <code>INIT QUEUE</code>, and the jobs are run by a server with <code>queue = on</code> (<code>sunset serve --queue</code>, or the line in <code>server.conf</code>).</p>
+<pre class="syn">INIT QUEUE;                                   -- the administrator, once for a database
+DELETE FROM forecasts WHERE created &lt; NOW - 100 BY QUEUE;              -- once, as soon as possible
+DELETE FROM forecasts WHERE created &lt; NOW - 100
+    BY QUEUE WEEKLY ON MON AT 04:00 NAMED purge;                       -- every Monday
+CREATE JOB archive DAILY AT 03:00 AS (        -- several statements as one job, with one NOW
+    INSERT INTO orders_archive SELECT * FROM orders WHERE created &lt; NOW - 365;
+    DELETE FROM orders WHERE created &lt; NOW - 365
+);
+SHOW QUEUE;                                   -- the jobs: state, next run, last error
+SHOW QUEUE HISTORY [n];                       -- the latest runs
+RUN QUEUE purge;                              -- as soon as possible, besides the schedule
+PAUSE QUEUE purge;   RESUME QUEUE purge;      -- the number of a job works too
+CANCEL QUEUE purge;                           -- removes the job and its runs
+DROP QUEUE;                                   -- removes the queue with all its jobs</pre>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Schedule</th><th>Runs</th></tr></thead>
+      <tbody>
+        <tr><td>(nothing), <code>ONCE</code></td><td>once, as soon as possible</td></tr>
+        <tr><td><code>AT '2026-12-24T09:00:00Z'</code></td><td>once, at that moment</td></tr>
+        <tr><td><code>EVERY 15 MINUTES</code>, <code>EVERY 6 HOURS</code></td><td>at that distance</td></tr>
+        <tr><td><code>DAILY AT 13:00</code>, <code>EVERY 3 DAYS AT 13:00</code></td><td>every day, or every third</td></tr>
+        <tr><td><code>MON, FRI AT 04:00</code>, <code>WEEKLY ON MON AT 04:00</code>, <code>BIWEEKLY ON MON</code></td><td>on those days, or every second week</td></tr>
+        <tr><td><code>MONTHLY ON 1 AT 03:00</code>, <code>MONTHLY ON LAST</code></td><td>on that day of the month</td></tr>
+      </tbody>
+    </table></div>
+    <ul>
+      <li>Times are <strong>UTC</strong>; an offset can follow the time (<code>AT 04:00+01:00</code>). <code>FROM '2027-01-01'</code> after a schedule says when it starts.</li>
+      <li>A job is <code>INSERT</code>, <code>UPDATE</code> and <code>DELETE</code>, and runs with the rights that its creator had when it was queued.</li>
+      <li><strong>The others wait while a job runs</strong>, so a heavy job is best run when few are working. One statement of a job may take <code>queue-max-run</code> seconds (30).</li>
+      <li>In a database with transactions a job is all of it or none. A run that fails, or that a stopped server cut off, is not run again by itself: <code>RUN QUEUE</code> tries again.</li>
+      <li>A one-time job that is done is kept for 7 days, one that failed for 30. More in <a href="queue.md">queue.md</a>.</li>
+    </ul>
+  </section>
   <section id="contexts">
     <h2>Contexts</h2>
     <p class="sum">One database, kept apart for several parties. The engine does the separation, so a statement that forgets a <code>WHERE</code> leaks nothing.</p>

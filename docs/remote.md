@@ -54,7 +54,9 @@ local `sunset` then connects to the server instead (section 9.2).
   in memory: if the server stops, all sessions and locks are gone and clients log in again.
 - A session expires after **60 seconds without a request** (`session-timeout`). Any request counts as activity; clients send
   `POST /v1/sessions/{id}/ping` about every 20 seconds while idle. The terminal client and Sunset Studio do this by
-  themselves.
+  themselves. **Time that the server is busy does not count:** while a statement or a job of the queue runs in the engine thread no
+  request is read, so no session expires and no transaction is rolled back for being idle, and that time is not counted against
+  `session-timeout` or `transaction-timeout` afterwards.
 - When a session ends (closed with `DELETE /v1/sessions/{id}`, or expired) **all its locks are released** and its open
   transaction is rolled back, and the waiting requests are examined again.
 - A session may have one request in flight. A second request while the first is waiting for a lock gets
