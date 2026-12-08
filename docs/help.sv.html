@@ -654,13 +654,15 @@ DROP QUEUE;                                   -- tar bort kön med alla jobb</pr
     <p class="sum">En kopia av databaserna som de var i ett visst ögonblick, gjord medan servern går och de andra fortsätter att läsa och skriva. Servern behöver <code>backup-dir</code> i <code>server.conf</code> (eller <code>--backup-dir</code>), som läses vid start.</p>
 <pre class="syn">BACKUP DATABASE shop;                         -- administratören; namnet tas från tiden
 BACKUP ALL DATABASES AS 'before';             -- eller med ett eget namn
+BACKUP ALL DATABASES KEEP 3;                  -- ta sedan bort äldre, så att 3 finns kvar
 SHOW BACKUPS;                                 -- databaser, filer, storlek och tid
-BACKUP ALL DATABASES BY QUEUE DAILY AT 02:00 NAMED nightly;   -- varje natt, av kön</pre>
+BACKUP ALL DATABASES KEEP 3 BY QUEUE DAILY AT 02:00 NAMED nightly;   -- varje natt, av kön</pre>
     <ul>
       <li><code>BACKUP</code> svarar när kopian är klar och ligger på disk. Bara det som skulle byta ut en tabellfil (<code>DROP TABLE</code>, <code>ALTER TABLE</code>, <code>DROP DATABASE</code>, <code>ALTER DATABASE</code>, <code>DROP QUEUE</code>) väntar på den.</li>
       <li>En säkerhetskopia är en datakatalog utan indexfilerna. Vill du titta i en, öppna en <strong>kopia</strong> av den med <code>sunset -d</code>.</li>
       <li>Återställ en databas genom att stoppa servern och kopiera dess katalog från säkerhetskopian till datakatalogen.</li>
-      <li><strong>Gamla säkerhetskopior tas inte bort</strong>, och en kopia på samma disk som data skyddar inte mot en trasig disk. Mer i <a href="backup.md">backup.md</a>.</li>
+      <li><code>KEEP n</code> räknar och tar bara bort kopior som gjorts med <code>KEEP</code> av samma sak, och först när den nya är klar. De som gjorts utan, eller med <code>AS</code>, tas aldrig bort, och inte heller en vars katalog du har döpt om.</li>
+      <li>En kopia på samma disk som data skyddar inte mot en trasig disk. Mer i <a href="backup.md">backup.md</a>.</li>
     </ul>
   </section>
   <section id="contexts">

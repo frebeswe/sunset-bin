@@ -2,8 +2,8 @@
 
 A backup is a copy of one or more databases as they were at one moment, made while the server runs and the other clients go on
 reading and writing. This document describes what such a backup holds, how it is made without stopping anyone, what has to wait
-while it runs, the statements, how the queue makes backups on a schedule, and how a backup is put back. It ends with the
-decisions, what is left out and how it is tested. The files that are copied are described in `docs/storage.md`.
+while it runs, the statements, how old backups are removed, how the queue makes backups on a schedule, and how a backup is put
+back. It ends with the decisions, what is left out and how it is tested. The files that are copied are described in `docs/storage.md`.
 
 ## 1. Purpose
 
@@ -99,8 +99,8 @@ Reads and changes of rows never wait, and neither does creating a table or an in
 ## 5. The statements
 
 ```sql
-BACKUP DATABASE name [AS 'label'];
-BACKUP ALL DATABASES [AS 'label'];
+BACKUP DATABASE name [AS 'label'] [KEEP n];
+BACKUP ALL DATABASES [AS 'label'] [KEEP n];
 SHOW BACKUPS;
 ```
 
@@ -108,8 +108,8 @@ SHOW BACKUPS;
 - The label is `a-z`, `0-9`, `_` and `-` (not `-` first), at most 64 characters. Without one it is the name of the database (or
   `all`) and the time in UTC, such as `shop-20261208-020000`. A label that is there already is refused.
 - `BACKUP` **answers when the backup is complete and on disk**, with the label, the databases, the number of files, the size in
-  MB and the seconds. The other clients are served meanwhile. The wait is not limited by the lock timeout or by
-  `statement-timeout`.
+  MB, the seconds and how many older backups `KEEP` removed. The other clients are served meanwhile. The wait is not limited by
+  the lock timeout or by `statement-timeout`.
 - A client that goes away does not stop the backup: it is made all the same, and `SHOW BACKUPS` shows it. The shell that is
   connected to a server waits five minutes for an answer, so a backup that takes longer than that ends the wait but not the
   backup.
@@ -124,7 +124,28 @@ A local shell that has the data directory to itself makes the same backup before
 it.
 
 A backup on the same disk as the data protects against a mistake and not against a broken disk. Copying it elsewhere is left to
-the tools of the system. **Nothing removes old backups**, and each one is as large as the table files.
+the tools of the system. Each backup is as large as the table files, and **one that was made without `KEEP` is never removed**
+by Sunset.
+
+### 5.1 `KEEP`
+
+`KEEP n` (1 to 1000) removes older backups when the new one is made, so that `n` are left, the new one among them.
+
+- Only backups that were **made with `KEEP`** of **the same thing** are counted and removed: of one database, or of all of them.
+  One made without `KEEP`, or with a name of its own (`AS` cannot be written with `KEEP`), is left alone, and so is one whose
+  directory has been renamed by hand: renaming is the way to save one of a series.
+- Nothing is removed before the new backup is complete. A backup that fails, or is stopped, removes nothing.
+- Two jobs that back up the same thing with `KEEP`, such as one each night and one each week, count the same backups: the smaller
+  number wins. A weekly copy that is to be kept longer is made of something else, or copied elsewhere.
+
+The marker file of a backup that was made with `KEEP` says what it is a backup of and its label, and both have to agree with what
+is counted. An older backup is first renamed to `<label>.removing`, which is not taken for a backup, and its files are then removed
+by a thread of its own. A server that stops in between leaves the directory, and the next `KEEP` removes it. A symbolic link in
+the directory of the backups is never followed or removed.
+
+Removing the files of a backup of 2 860 MB took 530 ms (ext4 on LVM, section 1), which is why the engine thread does not do it.
+With it done beside the engine, writes that were made while a backup of 419 MB was removed took as long as before (median 4.5 ms,
+worst 14 ms; on another computer).
 
 ## 6. Backups on a schedule
 
@@ -132,12 +153,12 @@ The queue (`docs/queue.md`) can make them:
 
 ```sql
 INIT QUEUE;
-BACKUP ALL DATABASES BY QUEUE DAILY AT 02:00 NAMED nightly;
+BACKUP ALL DATABASES KEEP 3 BY QUEUE DAILY AT 02:00 NAMED nightly;
 ```
 
 - The job is in the queue of the database that is in use, whichever databases it backs up. The server needs `queue = on` and
   `backup-dir`.
-- `AS` cannot be given: each run is named from its time.
+- `AS` cannot be given: each run is named from its time. Without `KEEP` the backups of the runs pile up.
 - The job is `running` until the backup is done, and then `done` or `failed` as other jobs, with its run in `$queue_runs`. It is
   not run in a transaction, changes no rows, and `queue-max-run` does not limit it: the other clients do not wait for it.
 - If another backup is being made when it is due, it is put off a minute at a time until it can run.
@@ -169,24 +190,29 @@ A database that has a queue brings its jobs with it. A server with `queue = on` 
 | Who chooses where it is written? | The settings of the server, at start | A client over the network must not write wherever the server can |
 | When does the statement answer? | When the backup is complete | A script or a job knows that it has a backup, without asking again |
 | Which statements wait? | All of a kind, such as every `ALTER TABLE` | Few are run while a backup is made, and a rule that is simple to say is simple to keep right |
+| Where is the number to keep written? | In the statement, `KEEP n` | Each job has its own, and a job shows what it removes |
+| Which backups may be removed? | Only those made with `KEEP` | A few made by hand before a change must not push out the history of the nights, or be removed by it |
+| When are the old ones removed? | After the new one is complete | A run that fails must leave what there is |
 | Several backups at a time? | One | They would compete for the same disk |
 | Backups on a schedule? | The queue that is there | It has the schedules, the history and the failures already |
 | A statement to put a backup back? | Not included | Replacing a live database is the more dangerous half, and copying a directory does it |
 
 ## 9. Not included
 
-`RESTORE`; removing old backups; incremental backups and going back to any point in time; compression and encryption; writing to
-another computer; a button in Sunset Studio.
+`RESTORE`; removing backups by age or by the room that they take; incremental backups and going back to any point in time;
+compression and encryption; writing to another computer; a button in Sunset Studio.
 
 ## 10. Tests
 
 `tests/test_backup.c` holds back the copying thread and then inserts, updates, deletes and commits, with one transaction open
 over the moment. The backup has to give exactly the rows that were there at the moment. It also covers several databases of which
 one is closed, the statements of section 4, a client that goes away, a server that stops in the middle, the labels, who may run
-the statements, and the jobs of the queue. `tests/test_server.c` does the same over HTTP: the others are served, a statement that
-waits times out or goes on, and the wait for the backup outlasts the longest lock wait. It is also run with I/O and read threads.
+the statements, the jobs of the queue, and what `KEEP` removes and leaves. `tests/test_server.c` does the same over HTTP: the
+others are served, a statement that waits times out or goes on, and the wait for the backup outlasts the longest lock wait. It is
+also run with I/O and read threads.
 
 Each of these faults was put in on purpose and was caught: a delete that is not noted, an update that is not noted, a file that
-is copied to its end instead of its noted length, and a `DROP TABLE` that does not wait.
+is copied to its end instead of its noted length, a `DROP TABLE` that does not wait, a `KEEP` that does not look at the label or
+at what a backup is of, and one that keeps one too many.
 
 Not tested automatically: a disk that fills up, and a server that is killed in the middle.

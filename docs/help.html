@@ -653,13 +653,15 @@ DROP QUEUE;                                   -- removes the queue with all its 
     <p class="sum">A copy of the databases as they were at one moment, made while the server runs and the others go on reading and writing. The server needs <code>backup-dir</code> in <code>server.conf</code> (or <code>--backup-dir</code>), which is read at start.</p>
 <pre class="syn">BACKUP DATABASE shop;                         -- the administrator; named from the time
 BACKUP ALL DATABASES AS 'before';             -- or with a name of your own
+BACKUP ALL DATABASES KEEP 3;                  -- then remove older ones, so that 3 are left
 SHOW BACKUPS;                                 -- databases, files, size and time
-BACKUP ALL DATABASES BY QUEUE DAILY AT 02:00 NAMED nightly;   -- every night, by the queue</pre>
+BACKUP ALL DATABASES KEEP 3 BY QUEUE DAILY AT 02:00 NAMED nightly;   -- every night, by the queue</pre>
     <ul>
       <li><code>BACKUP</code> answers when the backup is complete and on disk. Only what would replace a table file (<code>DROP TABLE</code>, <code>ALTER TABLE</code>, <code>DROP DATABASE</code>, <code>ALTER DATABASE</code>, <code>DROP QUEUE</code>) waits for it.</li>
       <li>A backup is a data directory without the index files. To look at one, open a <strong>copy</strong> of it with <code>sunset -d</code>.</li>
       <li>To put a database back, stop the server and copy its directory from the backup into the data directory.</li>
-      <li><strong>Old backups are not removed</strong>, and a backup on the same disk as the data is no protection against a broken disk. More in <a href="backup.md">backup.md</a>.</li>
+      <li><code>KEEP n</code> counts and removes only backups that were made with <code>KEEP</code> of the same thing, after the new one is complete. Those made without it, or with <code>AS</code>, are never removed, and neither is one whose directory you have renamed.</li>
+      <li>A backup on the same disk as the data is no protection against a broken disk. More in <a href="backup.md">backup.md</a>.</li>
     </ul>
   </section>
   <section id="contexts">
