@@ -775,11 +775,13 @@ A single page built into the program (`web/console.html`, embedded by `tools/emb
 logs in when the token is entered, pings while the page is open, and its session ends by itself some time after the tab is closed. All
 its requests go one after the other, since a session may have one request in flight.
 
-- **The layout.** Before the login only the login box is shown. Once logged in, the **STATEMENTS – SQL • DDL • DML** frame fills the
+- **The layout.** Before the login only the login box is shown. Once logged in, the **SQL • DDL • DML • MONITORING** frame fills the
   width that is left, with **Help** and the **Shell** (the command line of sunset in the page) as palettes on the right, open when the window is at least
   1 100 px wide; **Trace** (the statements that the page sends) takes the place of the Shell when it is opened. The header shows the
   context and the computer of the server with its platform (`malta · Linux`; the name of the page address alone can be a tunnel).
-- **Inside the frame** come the databases, then the groups **Tables**, **Lists** and **Views**, each with its chips and its `+ New table`,
+- **Inside the frame** come the database, the transactions and the context, then three tabs: **Statement**, **Queues** and **Locks**.
+  An error from the row above them goes to the Statement tab, where it is shown.
+- **The Statement tab** has the groups **Tables**, **Lists** and **Views**, each with its chips and its `+ New table`,
   `+ New list` or `+ New view`, and the box **Join on click**. A click on a chip chooses it and writes a `SELECT` of it in the SQL editor;
   with **Join on click** ticked it joins it to the `SELECT` that is there (`docs/joins.md`, section 6). Below are the tabs:
   - **SQL editor** has templates for the chosen table, the statement box (its grey example, a `SELECT` of the first table, is written in
@@ -818,10 +820,10 @@ its requests go one after the other, since a session may have one request in fli
   `RENAME COLUMN`, `ADD COLUMN`, `DROP COLUMN`, `MOVE COLUMN`, `ADD PRIMARY KEY` (columns clicked in order) and `DROP PRIMARY KEY` (after
   a second click), a button for `SET NOT NULL` and `DROP NOT NULL` on each column, `CREATE INDEX`, `DROP INDEX` and `DROP TABLE`. Names are
   checked in the page (`a-z`, `0-9` and `_`, at most 64) and again by the server; the page shows what the server refuses as it is.
-- **The panel of locks.** A button opens a panel with the answer of `SHOW LOCKS` (table, key, column, client, seconds, and whether the lock
+- **The Locks tab** has the answer of `SHOW LOCKS` (table, key, column, client, seconds, and whether the lock
   is the session's own). It is asked again after every `LOCK`, `UNLOCK`, `UPDATE`, `DELETE` and `DROP` of the page and every five seconds,
-  as a background request that does not stop the page from being used.
-- **The panel of the queue.** *Show queue* opens the jobs of the database, with Run, Pause or Resume and Cancel, their statements and
+  as a background request that does not stop the page from being used. Both happen only while the tab is shown.
+- **The Queues tab** has the jobs of the database, with Run, Pause or Resume and Cancel, their statements and
   latest runs, and **Create the queue** and **+ New job** (`docs/queue.md`, section 7).
 - **Formats.** The page asks for `format` `csv`, `json`, `jsonl`, `yaml` or `xml` and shows the text as it is. In the `table` format it
   asks for rows and draws its own table.

@@ -292,18 +292,18 @@ statements see the same `NOW` (section 2.3).
 `help queue` in the shell, and the help of Sunset Studio, list the statements of the queue and how a schedule is written. Tab
 completes them as it does the rest of the language (`docs/shell.md`), also the statements inside the parentheses of `CREATE JOB`.
 
-Sunset Studio has a button **Show queue** that opens a panel beside the statements, as the one for the locks:
+Sunset Studio has a tab **Queues**, beside **Statement** and **Locks**:
 
 - **The list** is the jobs that the context sees: number, name, state, schedule, next run, last run, runs and failures, and for
-  the administrator the context. Times are UTC. The panel is read again every five seconds, since jobs run by themselves, and
+  the administrator the context. Times are UTC. The tab is read again every five seconds while it is shown, since jobs run by themselves, and
   after a statement of the page that changes the queue.
 - **A job that is opened** (its number) shows its statements, its last error and its last ten runs.
 - **Run, Pause or Resume, and Cancel** are the commands of section 2.4, shown to who may give them; a job that is running has
   none. Cancel takes a second click, because the history goes with the job.
-- **+ New job** puts a `CREATE JOB` with the chosen table in the SQL editor, to be changed and run.
+- **+ New job** puts a `CREATE JOB` with the chosen table in the SQL editor, on the Statement tab, to be changed and run.
 - **Create the queue** (`INIT QUEUE`) is shown to the administrator for a database without a queue. `DROP QUEUE` has no button.
 - **A warning** says when the server does not run the queue. Only the administrator gets it, who can ask for the settings of the
-  server.
+  server. The page asks again with each new session, as after a restart of the server, and each time the tab is chosen.
 
 The tables `$queue` and `$queue_runs` are not among the tables of the page, where nothing could be done with them; they are read
 with `SELECT` as before.
@@ -356,8 +356,8 @@ names of the system, the states of a job, the rights it runs with, locks, transa
 what is old, the time limit, the commands of a job and who may give them, and jobs of several statements: their order, their one
 `NOW`, a statement that fails or is blocked, with and without transactions. `tests/test_parser.c` tests `CREATE JOB` and where a
 statement ends. `tests/test_server.c` tests that a server runs the queue when it has `queue` on, and not
-otherwise. `tests/test_complete.c` tests Tab in the statements of the queue, and `make browser-test` the panel of Sunset Studio:
+otherwise. `tests/test_complete.c` tests Tab in the statements of the queue, and `make browser-test` the tab of Sunset Studio:
 making a queue and a job, running, pausing, resuming and cancelling it, what a client and a read-only token may do, and the
-warning of a server that does not run the queue. `tests/crash/queue_crash_test.py` (part of `make crash-test`) kills the server
+warning of a server that does not run the queue, also when the server is started again while the page is open. `tests/crash/queue_crash_test.py` (part of `make crash-test`) kills the server
 in the middle of a job, with and without transactions, and checks that the run is `interrupted`, that it is not run again, and
 what of it is done (section 4.5).

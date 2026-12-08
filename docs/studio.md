@@ -90,7 +90,8 @@ Every request is `fetch` to the same server, with the token as a bearer and, aft
 
 ## 5. The page
 
-**The layout.** Before the login only the login box is shown. After it comes the **Statements** frame: the databases, the groups **Tables**,
+**The layout.** Before the login only the login box is shown. After it comes the **SQL • DDL • DML • MONITORING** frame: the database, the
+transactions and the context, and the tabs **Statement**, **Queues** and **Locks**. The Statement tab has the groups **Tables**,
 **Lists** and **Views** as chips, and the tabs **SQL editor**, **Definition** and **DDL info**. Beside it are **palettes**: **Help**, the **Shell** and **Trace**, in
 the colours of a terminal, on the right of the page when the window is at least 1 100 px wide (the page leaves room for them), and on top of it
 when it is narrower. The header shows the context and the computer of the server (its name and platform; `SHOW INFO` in the SQL editor tells more). What each tab and form does is in `docs/remote.md`, section 9.3.
