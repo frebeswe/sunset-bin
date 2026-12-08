@@ -300,7 +300,9 @@ Sunset Studio has a tab **Queues**, beside **Statement** and **Locks**:
 - **A job that is opened** (its number) shows its statements, its last error and its last ten runs.
 - **Run, Pause or Resume, and Cancel** are the commands of section 2.4, shown to who may give them; a job that is running has
   none. Cancel takes a second click, because the history goes with the job.
-- **+ New job** puts a `CREATE JOB` with the chosen table in the SQL editor, on the Statement tab, to be changed and run.
+- **+ New job** opens a box on the tab with a `CREATE JOB` with the chosen table, to be changed and made with **Create job** (or
+  Ctrl+Enter). Only a `CREATE JOB` is taken there, since the answer of another statement has no place on the tab. A syntax error
+  is said under the box. The text stays while the other tabs are looked at, until the database is changed or **Cancel**.
 - **Create the queue** (`INIT QUEUE`) is shown to the administrator for a database without a queue. `DROP QUEUE` has no button.
 - **A warning** says when the server does not run the queue. Only the administrator gets it, who can ask for the settings of the
   server. The page asks again with each new session, as after a restart of the server, and each time the tab is chosen.
