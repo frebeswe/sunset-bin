@@ -252,6 +252,12 @@ An answer can have a line to show under the table, `note`, before `columns`: `SH
 `SHOW CONTEXTS` lists, `{"note": "9 contexts in this database: SHOW CONTEXTS lists them", "columns": [...], "rows": [...]}`.
 The shell writes it under the table, and Sunset Studio after the number of rows.
 
+Two more fields, also before `columns`, only say how the `table` format is to lay the rows out: `heads`, a heading for
+each column with its lines parted by `\n` (`SHOW STORAGE` has `"Total\n(MB)"` over `total_mb`), and `wrap`, the most
+characters of a line in the last column, whose longer texts go on below (`SHOW SERVER SETTINGS` says 50 for `about`). The
+shell that is connected makes the same table as the local one with them. The names in `columns` and the values are whole,
+and the other formats look only at those.
+
 **The answer for other statements**: `{"status": "UPDATE", "rows": 1}` or `{"status": "CREATE TABLE"}`. A `DELETE` that took
 rows with it through a foreign key has a field `detail`: `{"status": "DELETE", "rows": 1, "detail": "cascade: ord 3, line
 12"}`. (The examples have spaces to be readable; the server writes none.)
@@ -381,7 +387,8 @@ SET SERVER 'max-connections' = 128;
 
 `SHOW SERVER SETTINGS` is the table of `--show-config` from the running server: the name, the value, the unit, the source
 (`default`, `server.conf`, `flag` or `online`) and whether the setting can be changed while the server runs (`online`) or
-needs a restart (`restart`), with a line about it. It also has a row `cores`, which is not a setting.
+needs a restart (`restart`), with a line about it, which the `table` format breaks after at most 50 characters. It also
+has a row `cores`, which is not a setting.
 
 `SET SERVER 'name' = value` (the name in quotes, as names have dashes; the value a number, a word or text in quotes) is checked
 like a line of the file, and then:
@@ -539,7 +546,8 @@ memory-limit = 4096     # the rows and indexes may take 4 GiB; a statement that 
   `indexes_blk`). It adds up the files (`.tbl`, `catalog`, `contexts`, `.idx`); `total` is every file in the directory, so a
   journal that a crash left is in it and in none of the parts. Blocks are what the file system has given the files (whole
   blocks; on Windows the size rounded up to 4096). Only the administrator may run it (as `SHOW MEMORY`). The index files are
-  written when a database is closed, so for an open database the indexes are what the last closing wrote.
+  written when a database is closed, so for an open database the indexes are what the last closing wrote. The `table`
+  format writes headings of two lines instead of the names (`Total` over `(MB)`), which keeps the table narrower.
 - **It changes at once**: `SET SERVER 'memory-limit' = 4096;`, also saved in `server.conf`. Lowering it below what is held takes
   nothing away; it stops what would grow, until something is deleted. `SHOW MEMORY` has the rows `limit` and `free` when there is
   a limit.
