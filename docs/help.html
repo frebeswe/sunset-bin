@@ -118,6 +118,7 @@ footer { margin-top: 56px; color: var(--muted); font-size: 13px; max-width: 74ch
     <li><a href="#locks">Locks</a></li>
     <li><a href="#transactions">Transactions</a></li>
     <li><a href="#queue">The queue</a></li>
+    <li><a href="#backup">Backup</a></li>
     <li><a href="#contexts">Contexts</a></li>
     <li><a href="#server">Server and clients</a></li>
     <li><a href="#recipes">Recipes</a></li>
@@ -641,10 +642,24 @@ DROP QUEUE;                                   -- removes the queue with all its 
     </table></div>
     <ul>
       <li>Times are <strong>UTC</strong>; an offset can follow the time (<code>AT 04:00+01:00</code>). <code>FROM '2027-01-01'</code> after a schedule says when it starts.</li>
-      <li>A job is <code>INSERT</code>, <code>UPDATE</code> and <code>DELETE</code>, and runs with the rights that its creator had when it was queued.</li>
+      <li>A job is <code>INSERT</code>, <code>UPDATE</code> and <code>DELETE</code>, and runs with the rights that its creator had when it was queued. A job can also be a <a href="#backup">backup</a>, which nobody waits for.</li>
       <li><strong>The others wait while a job runs</strong>, so a heavy job is best run when few are working. One statement of a job may take <code>queue-max-run</code> seconds (30).</li>
       <li>In a database with transactions a job is all of it or none. A run that fails, or that a stopped server cut off, is not run again by itself: <code>RUN QUEUE</code> tries again.</li>
       <li>A one-time job that is done is kept for 7 days, one that failed for 30. More in <a href="queue.md">queue.md</a>.</li>
+    </ul>
+  </section>
+  <section id="backup">
+    <h2>Backup</h2>
+    <p class="sum">A copy of the databases as they were at one moment, made while the server runs and the others go on reading and writing. The server needs <code>backup-dir</code> in <code>server.conf</code> (or <code>--backup-dir</code>), which is read at start.</p>
+<pre class="syn">BACKUP DATABASE shop;                         -- the administrator; named from the time
+BACKUP ALL DATABASES AS 'before';             -- or with a name of your own
+SHOW BACKUPS;                                 -- databases, files, size and time
+BACKUP ALL DATABASES BY QUEUE DAILY AT 02:00 NAMED nightly;   -- every night, by the queue</pre>
+    <ul>
+      <li><code>BACKUP</code> answers when the backup is complete and on disk. Only what would replace a table file (<code>DROP TABLE</code>, <code>ALTER TABLE</code>, <code>DROP DATABASE</code>, <code>ALTER DATABASE</code>, <code>DROP QUEUE</code>) waits for it.</li>
+      <li>A backup is a data directory without the index files. To look at one, open a <strong>copy</strong> of it with <code>sunset -d</code>.</li>
+      <li>To put a database back, stop the server and copy its directory from the backup into the data directory.</li>
+      <li><strong>Old backups are not removed</strong>, and a backup on the same disk as the data is no protection against a broken disk. More in <a href="backup.md">backup.md</a>.</li>
     </ul>
   </section>
   <section id="contexts">

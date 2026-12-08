@@ -118,6 +118,7 @@ footer { margin-top: 56px; color: var(--muted); font-size: 13px; max-width: 74ch
     <li><a href="#locks">Lås</a></li>
     <li><a href="#transactions">Transaktioner</a></li>
     <li><a href="#queue">Kön</a></li>
+    <li><a href="#backup">Säkerhetskopior</a></li>
     <li><a href="#contexts">Kontexter</a></li>
     <li><a href="#server">Server och klienter</a></li>
     <li><a href="#recipes">Recept</a></li>
@@ -642,10 +643,24 @@ DROP QUEUE;                                   -- tar bort kön med alla jobb</pr
     </table></div>
     <ul>
       <li>Tiderna är <strong>UTC</strong>; en förskjutning kan följa tiden (<code>AT 04:00+01:00</code>). <code>FROM '2027-01-01'</code> efter ett schema säger när det börjar.</li>
-      <li>Ett jobb består av <code>INSERT</code>, <code>UPDATE</code> och <code>DELETE</code>, och körs med de rättigheter som den som lade in det hade då.</li>
+      <li>Ett jobb består av <code>INSERT</code>, <code>UPDATE</code> och <code>DELETE</code>, och körs med de rättigheter som den som lade in det hade då. Ett jobb kan också vara en <a href="#backup">säkerhetskopia</a>, som ingen väntar på.</li>
       <li><strong>De andra väntar medan ett jobb körs</strong>, så ett tungt jobb körs bäst när få arbetar. En sats i ett jobb får ta <code>queue-max-run</code> sekunder (30).</li>
       <li>I en databas med transaktioner blir allt i jobbet gjort eller inget. En körning som misslyckas, eller som avbröts av att servern stoppades, körs inte om av sig själv: <code>RUN QUEUE</code> försöker igen.</li>
       <li>Ett engångsjobb som lyckats sparas i 7 dagar, ett som misslyckats i 30. Mer i <a href="queue.md">queue.md</a>.</li>
+    </ul>
+  </section>
+  <section id="backup">
+    <h2>Säkerhetskopior</h2>
+    <p class="sum">En kopia av databaserna som de var i ett visst ögonblick, gjord medan servern går och de andra fortsätter att läsa och skriva. Servern behöver <code>backup-dir</code> i <code>server.conf</code> (eller <code>--backup-dir</code>), som läses vid start.</p>
+<pre class="syn">BACKUP DATABASE shop;                         -- administratören; namnet tas från tiden
+BACKUP ALL DATABASES AS 'before';             -- eller med ett eget namn
+SHOW BACKUPS;                                 -- databaser, filer, storlek och tid
+BACKUP ALL DATABASES BY QUEUE DAILY AT 02:00 NAMED nightly;   -- varje natt, av kön</pre>
+    <ul>
+      <li><code>BACKUP</code> svarar när kopian är klar och ligger på disk. Bara det som skulle byta ut en tabellfil (<code>DROP TABLE</code>, <code>ALTER TABLE</code>, <code>DROP DATABASE</code>, <code>ALTER DATABASE</code>, <code>DROP QUEUE</code>) väntar på den.</li>
+      <li>En säkerhetskopia är en datakatalog utan indexfilerna. Vill du titta i en, öppna en <strong>kopia</strong> av den med <code>sunset -d</code>.</li>
+      <li>Återställ en databas genom att stoppa servern och kopiera dess katalog från säkerhetskopian till datakatalogen.</li>
+      <li><strong>Gamla säkerhetskopior tas inte bort</strong>, och en kopia på samma disk som data skyddar inte mot en trasig disk. Mer i <a href="backup.md">backup.md</a>.</li>
     </ul>
   </section>
   <section id="contexts">

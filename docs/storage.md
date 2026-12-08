@@ -187,6 +187,10 @@ value:             u8 tag  0 = NULL
   them, to a new file that replaces the old one atomically (section 6.2). A load of a version 1 file does the same, to write it as
   version 2.
 
+So while a database is open, a table file only grows at its end, and the one change to bytes already written is that "live" byte.
+A backup of a running server rests on both (`docs/backup.md`, section 3): a change to this format or to how it is written has to
+keep them, or change how a backup is made.
+
 **Loading.** The whole file is read into memory when the database is opened, one record at a time (the file itself is never in
 memory beside the rows: a table file of 2 GB would otherwise take 2 GB more while it is read, and an index file is put into its
 blocks as it is read, not collected first), and the rows are sorted by row id (an

@@ -361,7 +361,7 @@ is an error (`--init-config` makes it), and `--init-config` does not replace a f
 The file is read when the server starts. Each line is `name = value`; a line that starts with `#` is a comment, and a value may
 be in double quotes. The names are those of the flags without the dashes: `listen`, `tls-cert`, `tls-key`, `insecure-http`,
 `allow-shutdown`, `require-client`, `queue` (yes or no; `queue` runs the statements queued with `BY QUEUE`,
-`docs/queue.md`), `log`, the limits of section 5.4, and settings that are in the file only, with no flag: `cpu-affinity`, `cpu-priority`,
+`docs/queue.md`), `log`, `backup-dir` (where `BACKUP` writes, `docs/backup.md`), the limits of section 5.4, and settings that are in the file only, with no flag: `cpu-affinity`, `cpu-priority`,
 `group-commit-ms` (section 5.6), `io-threads` (section 5.8) and `read-threads` (section 5.10). The numbers are in the unit of the flag (seconds, kilobytes, megabytes). A path that is not absolute is taken
 from the data directory.
 
@@ -397,8 +397,8 @@ like a line of the file, and then:
   the setting in `server.conf` is changed too (in place; the rest of the file and its comments are kept, and the file is made if
   it is not there), so that what runs and what the file says agree; the log has a line about the change;
 - `cpu-affinity`, `cpu-priority`, `io-threads` and `read-threads` are set when the server starts and need a restart;
-- the settings that decide where and how the server is reached or who may do what (`listen`, `tls-cert`, `tls-key`, `log`,
-  `insecure-http`, `allow-shutdown`, `require-client`, `queue`) are **refused** while the server runs, with a message that says to change
+- the settings that decide where and how the server is reached, who may do what or where files are written (`listen`, `tls-cert`,
+  `tls-key`, `log`, `backup-dir`, `insecure-http`, `allow-shutdown`, `require-client`, `queue`) are **refused** while the server runs, with a message that says to change
   the file and restart: a prompt that can be reached over a network must not be able to open the server to the network or
   switch off encryption;
 - a setting that the server was started with a **flag** for is changed and saved too, but the flag wins again after a restart,
@@ -635,8 +635,8 @@ Without scanners nothing changes. Use at most the cores of the computer minus th
   transaction: whoever waits for a cell can then be told what holds it, afterwards too. A lock that is renewed is written again
   after another `lock-warn` seconds. **`log-min-ms`** (0 by default, changed while the server runs) keeps the log of a busy server
   small: with 100, say, a request is written only if it took at least 100 ms or was refused or failed (a status of 300 or more),
-  so that what is left is what there is a reason to look at. The other lines (a lock that is held, a setting that is changed) are
-  written as before. What went well and quickly leaves no trace then, also a login or a token that was made: a server whose log is
+  so that what is left is what there is a reason to look at. The other lines (a lock that is held, a setting that is changed, a
+  backup that is made or fails) are written as before. What went well and quickly leaves no trace then, also a login or a token that was made: a server whose log is
   to show who did what keeps 0.
 - **Remote `SHUTDOWN`** is refused unless `--allow-shutdown` is given.
 - **What clients control** is checked: a database name is checked as an identifier (no path can be made of it), the SQL text and

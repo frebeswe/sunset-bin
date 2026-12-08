@@ -19,6 +19,7 @@ every setting. The design documents explain what the reference does not.
 |---|---|
 | [storage.md](storage.md) | The data directory and its files, a database as its text files, the table file and the index file, what a statement writes and when it is synced, how the schema is changed without leaving a half-changed database, opening and closing, and what a crash can leave and how it is repaired. |
 | [planner.md](planner.md) | What an index holds, how it is kept in memory, how an index is chosen for a condition, and the ways in which rows are read: ranges, lookups, counts from the index and pages in the order of an index. |
+| [backup.md](backup.md) | A backup of a running server: what it holds, how it is made while others read and write, what waits for it, `BACKUP` and `SHOW BACKUPS`, backups on a schedule by the queue, and how a database is put back. |
 
 ### Several parties and several clients
 

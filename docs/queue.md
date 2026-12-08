@@ -45,6 +45,9 @@ The answer to the statement is `QUEUED 7` and the time of the first run. A job t
 does not use a number: the numbers are those of the rows that stay. A job has an **id**, and a **name** if `NAMED` gave one
 (`NAMED purge_forecasts`: a name of the kind of a table name, unique in the queue).
 
+`BACKUP` can be queued as well, to be made on a schedule (`docs/backup.md`, section 6). It differs from the other jobs: the
+others do not wait for it, `queue-max-run` does not limit it, and it is not run in a transaction.
+
 A bare `BY QUEUE` is `BY QUEUE ONCE`. `BY QUEUE` is written last in the statement, and both words are needed: `QUEUE` alone
 is not accepted.
 
