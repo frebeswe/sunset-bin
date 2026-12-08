@@ -141,7 +141,9 @@ job that is running is not changed; the command is refused until the run has end
 ## 3. The tables
 
 `INIT QUEUE` makes two tables whose names begin with `$`, a character that no table of a user can begin with (`CREATE TABLE
-$x` is refused, "names that begin with $ are the system's"). They are tables as any other: in the data directory (`_queue.tbl` and `_queue_runs.tbl`: a `$` is not a character for the name of a file),
+$x` is refused, "names that begin with $ are the system's"). They are tables as any other: in the data directory (`$queue.tbl` and `$queue_runs.tbl`: a command of the operating system that names such a file, in bash or PowerShell, has the name
+in single quotes, `'$queue.tbl'`, or `$queue` is read as a variable; in statements the tables are named `$queue` and `$queue_runs`
+as they are),
 read with `SELECT`, listed by `SHOW TABLES`, in the backup, and kept by the journal. They are **not changed with `INSERT`,
 `UPDATE` or `DELETE`** by anyone: the queue changes them. Nor are they locked with `LOCK`, also not through a view: the runner
 has to be able to write there. They do not exist before `INIT QUEUE`, and a database that has never
@@ -254,6 +256,10 @@ In `server.conf` and `SET SERVER` (`docs/remote.md`, section 5.10), as the other
 | `queue-max-run` | `30` (seconds) | the longest time of one statement of a job; `0` for no limit |
 
 The three numbers change at once with `SET SERVER`, and have flags of the same names.
+
+`queue = on` is for the server and `INIT QUEUE` for a database, and either can come first, so a server with the queue on and no
+database with a queue is not an error. A server with `queue = on` says when it starts which databases have one
+(`sunset: the queue is run for: orders, shop`), or that none has yet.
 
 With `queue = off`, and in the shell, a job can still be queued, and `BY QUEUE` and `RUN QUEUE` add to their answer that nothing
 runs the queue there; the jobs wait until a server with `queue = on` opens the database. The removal of what is old is done by the runner, once
