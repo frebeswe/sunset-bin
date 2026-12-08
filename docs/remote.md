@@ -329,7 +329,8 @@ answer of rows says its characters: `{"format": "csv", "csv_delimiter": ";", "cs
 
 All of them but the header size and the expression depth are options of `sunset serve` and settings (`--max-rows`,
 `--max-answer`, `--max-body`, `--statement-timeout`, `--header-timeout`, `--idle-timeout`, `--session-timeout`,
-`--lock-timeout`, `--lock-timeout-max`, `--hold-limit`, `--lock-warn`, `--transaction-timeout`, `--max-connections`, `--max-per-address`,
+`--lock-timeout`, `--lock-timeout-max`, `--hold-limit`, `--lock-warn`, `--log-min-ms`,
+`--transaction-timeout`, `--max-connections`, `--max-per-address`,
 `--max-sessions`, `--memory-limit`, `--max-pending-answers`), and so are the three of the queue (`--queue-keep`,
 `--queue-keep-failed`, `--queue-max-run`: `docs/queue.md`, section 5). Chunked request bodies are not supported (`411`);
 answers always have a `Content-Length`.
@@ -624,7 +625,11 @@ Without scanners nothing changes. Use at most the cores of the computer minus th
   parameters. A lock that is held for `lock-warn` seconds (10 by default, 0 for never) is written once as
   `lock held: product(row 3).price held for 12 s by session 7 (client agent)`, and `lock held in a transaction` if the session has a
   transaction: whoever waits for a cell can then be told what holds it, afterwards too. A lock that is renewed is written again
-  after another `lock-warn` seconds.
+  after another `lock-warn` seconds. **`log-min-ms`** (0 by default, changed while the server runs) keeps the log of a busy server
+  small: with 100, say, a request is written only if it took at least 100 ms or was refused or failed (a status of 300 or more),
+  so that what is left is what there is a reason to look at. The other lines (a lock that is held, a setting that is changed) are
+  written as before. What went well and quickly leaves no trace then, also a login or a token that was made: a server whose log is
+  to show who did what keeps 0.
 - **Remote `SHUTDOWN`** is refused unless `--allow-shutdown` is given.
 - **What clients control** is checked: a database name is checked as an identifier (no path can be made of it), the SQL text and
   parameters are parsed with limits, the JSON and HTTP readers have size limits, and an answer has limits on rows and bytes.
