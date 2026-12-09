@@ -120,6 +120,10 @@ SHOW BACKUPS;
 can choose the label of a backup but not where on the computer it is written. In `server.conf` a path that is not absolute is in
 the data directory; given as a flag it is meant from where the program is started, as other files are.
 
+A backup holds all the data, so what Sunset makes for it can be entered only by its owner (mode 0700): the directory `backup-dir`
+when Sunset makes it (the directories above it are made as any directory is), each backup and the directory of each database in it.
+A `backup-dir` that is there already is left as it is, whatever its mode.
+
 A local shell that has the data directory to itself makes the same backup before it answers, since there is nothing to do beside
 it.
 
@@ -188,6 +192,7 @@ A database that has a queue brings its jobs with it. A server with `queue = on` 
 | A new backup format? | No, a data directory | It can be opened and looked at with the program as it is |
 | Index files in the backup? | No | Those of a changed table are not trusted |
 | Who chooses where it is written? | The settings of the server, at start | A client over the network must not write wherever the server can |
+| Who may read a backup? | Its owner: the directories are made with mode 0700 | A backup is the whole database, and a data directory is not meant to be read by others |
 | When does the statement answer? | When the backup is complete | A script or a job knows that it has a backup, without asking again |
 | Which statements wait? | All of a kind, such as every `ALTER TABLE` | Few are run while a backup is made, and a rule that is simple to say is simple to keep right |
 | Where is the number to keep written? | In the statement, `KEEP n` | Each job has its own, and a job shows what it removes |
@@ -207,12 +212,12 @@ compression and encryption; writing to another computer; a button in Sunset Stud
 `tests/test_backup.c` holds back the copying thread and then inserts, updates, deletes and commits, with one transaction open
 over the moment. The backup has to give exactly the rows that were there at the moment. It also covers several databases of which
 one is closed, the statements of section 4, a client that goes away, a server that stops in the middle, the labels, who may run
-the statements, the jobs of the queue, and what `KEEP` removes and leaves. `tests/test_server.c` does the same over HTTP: the
+the statements, the jobs of the queue, what `KEEP` removes and leaves, and the modes of the directories that Sunset makes (not on Windows). `tests/test_server.c` does the same over HTTP: the
 others are served, a statement that waits times out or goes on, and the wait for the backup outlasts the longest lock wait. It is
 also run with I/O and read threads.
 
 Each of these faults was put in on purpose and was caught: a delete that is not noted, an update that is not noted, a file that
 is copied to its end instead of its noted length, a `DROP TABLE` that does not wait, a `KEEP` that does not look at the label or
-at what a backup is of, and one that keeps one too many.
+at what a backup is of, one that keeps one too many, and a backup directory made with the usual mode instead of 0700.
 
 Not tested automatically: a disk that fills up, and a server that is killed in the middle.
