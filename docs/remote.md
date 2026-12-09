@@ -786,7 +786,13 @@ its requests go one after the other, since a session may have one request in fli
   with **Join on click** ticked it joins it to the `SELECT` that is there (`docs/joins.md`, section 6). Below are the tabs:
   - **SQL editor** has templates for the chosen table, the statement box (its grey example, a `SELECT` of the first table, is written in
     by Tab in the empty box), **Run**, **Clear**, the output format, the edit mode, and the answer, 15 rows to a page with First,
-    Previous, Next and Last.
+    Previous, Next and Last. **Tab completes** the word before the caret as in the shell (`POST /v1/prompt/complete`, with the lines
+    above the caret as the lines that the shell has collected): a name, a keyword or a column, as far as all the candidates agree.
+    Where there is nothing to complete Tab does nothing, and the focus stays in the box; Shift+Tab goes on. The box of **+ New job**
+    on the Queues tab completes the same way.
+  - **Explain** shows the plan that `EXPLAIN` gives for the statement that was run last (before one is run, the one in the SQL editor),
+    under the statement itself. It is asked when the tab is chosen. A statement that is not a `SELECT` (or `WITH`) is said not to
+    have a plan.
   - **Definition** is the structure of a table with its forms, the values and settings of a list, or the `SELECT` of a view to change
     (`ALTER VIEW ... AS`), a new name and *Drop*. It is for the administrator, and for a list also for a client that may write it. The
     forms of `+ New table`, `+ New list` and `+ New view` are shown here too.
