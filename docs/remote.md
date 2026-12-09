@@ -796,10 +796,13 @@ its requests go one after the other, since a session may have one request in fli
   - **Definition** is the structure of a table with its forms, the values and settings of a list, or the `SELECT` of a view to change
     (`ALTER VIEW ... AS`), a new name and *Drop*. It is for the administrator, and for a list also for a client that may write it. The
     forms of `+ New table`, `+ New list` and `+ New view` are shown here too.
-  - **DDL info** shows how the chosen object is declared: for a table the `CREATE LIST` of the lists that its columns use,
-    `CREATE [SHARED] TABLE` with the primary key and the foreign keys, and a `CREATE [UNIQUE] INDEX` for each index made by hand (read
-    with `DESCRIBE`, `SHOW INDEXES`, `SHOW FOREIGN KEYS`, `SHOW TABLES`, `SHOW LISTS` and `SELECT` from a list); a list's `CREATE LIST`; a
-    view's `CREATE VIEW`. The text runs as it is in an empty database and makes the same object.
+  - **DDL info** shows how the chosen object is declared, as statements and nothing else, with an empty line between them. For a table:
+    the `CREATE LIST` of the lists that its columns use, `CREATE [SHARED] TABLE` with the columns, `ALTER TABLE ... ADD PRIMARY KEY`, a
+    `CREATE [UNIQUE] INDEX` for each index made by hand, and `ALTER TABLE ... ADD FOREIGN KEY` for each foreign key (read with
+    `DESCRIBE`, `SHOW INDEXES`, `SHOW FOREIGN KEYS`, `SHOW TABLES`, `SHOW LISTS` and `SELECT` from a list); for a list its `CREATE LIST`;
+    for a view its `CREATE VIEW`. The index that the server makes with a key is not a statement of its own. A foreign key that has an
+    index of its own (`fk_table_columns`) comes before the indexes; one that was made after an index that covers its columns, and uses
+    it, comes after them, so that the text makes the same indexes. It runs as it is in an empty database and makes the same object.
 
   Choosing another object when Definition or DDL info is shown keeps that tab, now for the new one. **Choosing another database** empties
   the answer and the statement box, and the session goes back to where it begins (all contexts for the administrator, the start context
