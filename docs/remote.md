@@ -779,7 +779,7 @@ its requests go one after the other, since a session may have one request in fli
   width that is left, with **Help** and the **Shell** (the command line of sunset in the page) as palettes on the right, open when the window is at least
   1 100 px wide; **Trace** (the statements that the page sends) takes the place of the Shell when it is opened. The header shows the
   context and the computer of the server with its platform (`malta · Linux`; the name of the page address alone can be a tunnel).
-- **Inside the frame** come the database, the transactions and the context, then three tabs: **Statement**, **Queues** and **Locks**.
+- **Inside the frame** come the database, the transactions and the context, then four tabs: **Statement**, **Queues**, **Locks** and **Backups**.
   An error from the row above them goes to the Statement tab, where it is shown.
 - **The Statement tab** has the groups **Tables**, **Lists** and **Views**, each with its chips and its `+ New table`,
   `+ New list` or `+ New view`, and the box **Join on click**. A click on a chip chooses it and writes a `SELECT` of it in the SQL editor;
@@ -834,6 +834,12 @@ its requests go one after the other, since a session may have one request in fli
   as a background request that does not stop the page from being used. Both happen only while the tab is shown.
 - **The Queues tab** has the jobs of the database, with Run, Pause or Resume and Cancel, their statements and
   latest runs, and **Create the queue** and **+ New job** (`docs/queue.md`, section 7).
+- **The Backups tab** has the backups that the server has in its `backup-dir` (`SHOW BACKUPS`, read again every ten seconds), for
+  every database, whichever is chosen. The administrator has **+ Back up** (a database or all of them, a name or one made from the
+  time, and Keep: `BACKUP`), **Restore…** on each backup (a database of it, or all, under its own name or another: `RESTORE`; a database
+  that is there is never written over) and **Remove**, which asks twice (`DROP BACKUP`). A read-only token sees the list and has no
+  buttons; a client of a context is told that backups are the administrator's, and a server without `backup-dir` says so
+  (`docs/backup.md`, section 5.2).
 - **Formats.** The page asks for `format` `csv`, `json`, `jsonl`, `yaml` or `xml` and shows the text as it is. In the `table` format it
   asks for rows and draws its own table.
 - **Contexts and transactions** have their own parts: the breadcrumb and the Context dropdown (`docs/contexts.md`, section 10), and the

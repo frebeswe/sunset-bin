@@ -104,9 +104,13 @@ BACKUP ALL DATABASES [AS 'label'] [KEEP n];
 SHOW BACKUPS;
 RESTORE DATABASE name FROM 'label' [AS new];
 RESTORE ALL DATABASES FROM 'label';
+DROP BACKUP 'label';
 ```
 
 - Only the administrator may run them, and `BACKUP` and `RESTORE` not inside a transaction. `RESTORE` is the subject of section 7.
+- `DROP BACKUP 'label'` removes a finished backup, made with `KEEP` or not (`SHOW BACKUPS` lists them): its directory is renamed to
+  `<label>.removing` at once, which is not taken for a backup, and its files are removed beside the other clients. A backup that is
+  being made is not found, and a label that is not a backup (a path, a directory without the marker) is refused.
 - The label is `a-z`, `0-9`, `_` and `-` (not `-` first), at most 64 characters. Without one it is the name of the database (or
   `all`) and the time in UTC, such as `shop-20261208-020000`. A label that is there already is refused.
 - `BACKUP` **answers when the backup is complete and on disk**, with the label, the databases, the number of files, the size in
@@ -152,6 +156,14 @@ the directory of the backups is never followed or removed.
 Removing the files of a backup of 2 860 MB took 530 ms (ext4 on LVM, section 1), which is why the engine thread does not do it.
 With it done beside the engine, writes that were made while a backup of 419 MB was removed took as long as before (median 4.5 ms,
 worst 14 ms; on another computer).
+
+### 5.2 In Sunset Studio
+
+The **Backups** tab of Sunset Studio is these statements with a form for each (`docs/remote.md`, section 9.3): the list is
+`SHOW BACKUPS`, **+ Back up** writes a `BACKUP` (a database or all of them, a name or the time, `KEEP n`), **Restore…** on a backup a
+`RESTORE` (one of its databases, under its own name or another, or all of them), and **Remove**, which asks twice, a `DROP BACKUP`.
+The page checks the names and refuses a name together with `KEEP` before it asks the server; what the server refuses (a name in use,
+no `backup-dir`) is shown on the tab. Backups on a schedule are jobs and are on the Queues tab. A read-only token sees the list only.
 
 ## 6. Backups on a schedule
 
@@ -230,15 +242,15 @@ rows from it, open a **copy** of it with `sunset -d`: opening a data directory w
 
 ## 9. Not included
 
-Replacing a database in one statement (`RESTORE ... REPLACE`); `RESTORE` by queue; a restore that does not stop the others; removing backups by age or by the room that they take; incremental backups and going back to any point in time;
-compression and encryption; writing to another computer; a button in Sunset Studio, for `BACKUP` and `RESTORE`.
+Replacing a database in one statement (`RESTORE ... REPLACE`); `RESTORE` by queue; a restore that does not stop the others; removing backups by age or by the room that they take (`KEEP n` counts them, and `DROP BACKUP` removes one); incremental backups and going back to any point in time;
+compression and encryption; writing to another computer; 
 
 ## 10. Tests
 
 `tests/test_backup.c` holds back the copying thread and then inserts, updates, deletes and commits, with one transaction open
 over the moment. The backup has to give exactly the rows that were there at the moment. It also covers several databases of which
 one is closed, the statements of section 4, a client that goes away, a server that stops in the middle, the labels, who may run
-the statements, the jobs of the queue, what `KEEP` removes and leaves, and the modes of the directories that Sunset makes (not on Windows), and `RESTORE`: under the same and another name, the same rows and indexes, a copy that is independent of the backup and the original, a name in use, a label that is not a backup (a path, a `.partial`, a directory without the marker), all or none, what a stop left, a transaction, a client that is not the administrator, a job. `tests/test_server.c` does the same over HTTP: the
+the statements, the jobs of the queue, what `KEEP` removes and leaves, and the modes of the directories that Sunset makes (not on Windows), and `DROP BACKUP` (the one and only, a label that is not a backup, one being made, a transaction, who may), and `RESTORE`: under the same and another name, the same rows and indexes, a copy that is independent of the backup and the original, a name in use, a label that is not a backup (a path, a `.partial`, a directory without the marker), all or none, what a stop left, a transaction, a client that is not the administrator, a job. `tests/test_server.c` does the same over HTTP: the
 others are served, a statement that waits times out or goes on, and the wait for the backup outlasts the longest lock wait. It is
 also run with I/O and read threads.
 

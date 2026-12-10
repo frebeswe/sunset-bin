@@ -91,7 +91,7 @@ Every request is `fetch` to the same server, with the token as a bearer and, aft
 ## 5. The page
 
 **The layout.** Before the login only the login box is shown. After it comes the **SQL • DDL • DML • MONITORING** frame: the database, the
-transactions and the context, and the tabs **Statement**, **Queues** and **Locks**. The Statement tab has the groups **Tables**,
+transactions and the context, and the tabs **Statement**, **Queues**, **Locks** and **Backups**. The Statement tab has the groups **Tables**,
 **Lists** and **Views** as chips, and the tabs **SQL editor**, **Explain** (the plan of the statement that was run), **Definition** and **DDL info**; after the login Statement and the SQL editor are chosen. Beside it are **palettes**: **Help**, the **Shell** and **Trace**, in
 the colours of a terminal, on the right of the page when the window is at least 1 100 px wide (the page leaves room for them), and on top of it
 when it is narrower. The header shows the context and the computer of the server (its name and platform; `SHOW INFO` in the SQL editor tells more). What each tab and form does is in `docs/remote.md`, section 9.3.
@@ -108,7 +108,7 @@ that can be read in the editor or in the Trace window; the page keeps no state o
 
 **Forms.** A form (a new table, a new list, a new view, a change of a column, an index) shows the statements that it will run while it is filled in, and runs them in
 order when it is sent. The page therefore does nothing that a person could not type: a form is a way to write the SQL, with the names and the types checked. A
-statement that makes or drops a database or a context makes the page read the lists of them again, whichever way it came.
+statement that makes or drops a database (also `RESTORE`) or a context makes the page read the lists of them again, whichever way it came.
 
 ## 6. The shell in the page
 
