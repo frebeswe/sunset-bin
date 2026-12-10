@@ -102,9 +102,11 @@ Reads and changes of rows never wait, and neither does creating a table or an in
 BACKUP DATABASE name [AS 'label'] [KEEP n];
 BACKUP ALL DATABASES [AS 'label'] [KEEP n];
 SHOW BACKUPS;
+RESTORE DATABASE name FROM 'label' [AS new];
+RESTORE ALL DATABASES FROM 'label';
 ```
 
-- Only the administrator may run them, and `BACKUP` not inside a transaction.
+- Only the administrator may run them, and `BACKUP` and `RESTORE` not inside a transaction. `RESTORE` is the subject of section 7.
 - The label is `a-z`, `0-9`, `_` and `-` (not `-` first), at most 64 characters. Without one it is the name of the database (or
   `all`) and the time in UTC, such as `shop-20261208-020000`. A label that is there already is refused.
 - `BACKUP` **answers when the backup is complete and on disk**, with the label, the databases, the number of files, the size in
@@ -173,15 +175,36 @@ copy takes it to have been interrupted, and a job that recurs goes on with its n
 
 ## 7. Putting a backup back
 
-1. Stop the server.
-2. Move the directory of the database out of the data directory.
-3. Copy the directory of the database from the backup into the data directory.
-4. Start the server. The indexes are built as the database is opened, so the first opening takes longer than usual.
+```sql
+RESTORE DATABASE name FROM 'label' [AS new];
+RESTORE ALL DATABASES FROM 'label';
+```
 
-To only look at a backup, or fetch rows from it, open a **copy** of it with `sunset -d`: opening a data directory writes in it.
+`RESTORE` makes a database of the files of one in a backup. It **never writes over a database**: the name that it makes (`new`,
+else the name in the backup) has to be free, and the statement is refused if it is not, with the two ways out in the message. To
+**replace** a database, drop it and restore it; to **look** before that, restore it `AS` another name, and rename or drop one of
+them (`ALTER DATABASE ... RENAME TO`) when it has been looked at.
 
-A database that has a queue brings its jobs with it. A server with `queue = on` runs them, and a run that was missed is run once
-(`docs/queue.md`). Open it first with the queue off if that is not wanted.
+- The label is that of `SHOW BACKUPS`: a backup that is finished and has its marker, not one that is being made
+  (`<label>.partial`) and not a path. `ALL DATABASES` puts back every database of the backup under its own name, and not with `AS`.
+- **All or none.** Each database is copied whole, and synced, into a directory of its own whose name is not that of a database
+  (`.restoring-<name>` in the data directory), and only when all of them are there do they get their names. A stop, a full disk or
+  a name in use leaves no database that is half there, and what a stop left is removed the next time.
+- The index files are not in a backup, so the indexes are built when the database is first opened: the first `USE` is slower than the later ones
+  (a million rows with an index: half a second).
+- The answer has the databases, the label, the number of files, the size in MB and the seconds.
+- The files are copied by the engine thread, so the other clients wait for as long as the copy takes: a second or two for each
+  gigabyte (50 MB took 0.09 s on an ext4 disk behind WSL). A `RESTORE` is rare, and the database that it makes is not used by
+  anyone, so there is nothing to be consistent with. It waits for the removal of older backups that `KEEP` has begun, and is refused
+  while a backup is being made.
+- A database that has a queue brings its jobs with it. A server with `queue = on` runs them, and a run that was missed is run once
+  (`docs/queue.md`): restore it under a name, open it first with the queue off, or cancel the jobs if that is not wanted. A job
+  cannot hold `RESTORE`.
+- The tokens, the certificate and the settings of the server are not in a backup (section 2) and are not touched.
+
+Without the statement a backup is put back by hand: stop the server, move the directory of the database out of the data
+directory, copy the directory of the database from the backup into it, and start the server. To only look at a backup, or fetch
+rows from it, open a **copy** of it with `sunset -d`: opening a data directory writes in it.
 
 ## 8. Decisions
 
@@ -200,19 +223,22 @@ A database that has a queue brings its jobs with it. A server with `queue = on` 
 | When are the old ones removed? | After the new one is complete | A run that fails must leave what there is |
 | Several backups at a time? | One | They would compete for the same disk |
 | Backups on a schedule? | The queue that is there | It has the schedules, the history and the failures already |
-| A statement to put a backup back? | Not included | Replacing a live database is the more dangerous half, and copying a directory does it |
+| A statement to put a backup back? | `RESTORE`, which makes a database that is not there | Replacing a database that is in use is the dangerous half: it is a `DROP DATABASE` that is written down, and a restore under another name lets the result be looked at first |
+| Write over a database that is there? | No: the name has to be free | A mistaken label or name must not cost the rows that are there; the two steps (drop, restore) are each plain |
+| Copied beside the others, as a backup is? | No: by the engine thread | A backup has to be consistent with changes that go on; a database that is made is not used by anyone. A second or two for each gigabyte, for something that is run by hand |
+| Several databases at once? | `ALL DATABASES`, all or none | The usual wish after a disk is lost is every database, and a few of them back would be hard to tell from all |
 
 ## 9. Not included
 
-`RESTORE`; removing backups by age or by the room that they take; incremental backups and going back to any point in time;
-compression and encryption; writing to another computer; a button in Sunset Studio.
+Replacing a database in one statement (`RESTORE ... REPLACE`); `RESTORE` by queue; a restore that does not stop the others; removing backups by age or by the room that they take; incremental backups and going back to any point in time;
+compression and encryption; writing to another computer; a button in Sunset Studio, for `BACKUP` and `RESTORE`.
 
 ## 10. Tests
 
 `tests/test_backup.c` holds back the copying thread and then inserts, updates, deletes and commits, with one transaction open
 over the moment. The backup has to give exactly the rows that were there at the moment. It also covers several databases of which
 one is closed, the statements of section 4, a client that goes away, a server that stops in the middle, the labels, who may run
-the statements, the jobs of the queue, what `KEEP` removes and leaves, and the modes of the directories that Sunset makes (not on Windows). `tests/test_server.c` does the same over HTTP: the
+the statements, the jobs of the queue, what `KEEP` removes and leaves, and the modes of the directories that Sunset makes (not on Windows), and `RESTORE`: under the same and another name, the same rows and indexes, a copy that is independent of the backup and the original, a name in use, a label that is not a backup (a path, a `.partial`, a directory without the marker), all or none, what a stop left, a transaction, a client that is not the administrator, a job. `tests/test_server.c` does the same over HTTP: the
 others are served, a statement that waits times out or goes on, and the wait for the backup outlasts the longest lock wait. It is
 also run with I/O and read threads.
 
