@@ -178,7 +178,10 @@ value:             u8 tag  0 = NULL
   has no stamp in its records, is read as "all rows global" and is written again as version 2 when the database is opened.
 - **`INSERT`** appends records at the end of the file with the next free row ids. All the rows of a statement are appended in one
   write.
-- **`DELETE`** sets the first byte of each record to 0, in place.
+- **`DELETE`** sets the first byte of each record to 0, in place. The marks of a statement are put in order of the file and
+  written together: where 32 or more records of one 64 KB block are marked, the block is read, changed and written again; the
+  other marks are written one by one (a mark of its own costs a seek and a write, about 1.3 µs, which was 130 ms of a delete of a
+  hundred thousand rows). The same is done for the old records of an `UPDATE` and for the records marked at `COMMIT`.
 - **`UPDATE`** appends a new record with the same row id and marks the old one dead. The new records of a statement are written in
   one write, then the old ones are marked dead.
 - **Dead records stay** in the file until it is compacted. The number of rows, the number of dead records and the size of the file
