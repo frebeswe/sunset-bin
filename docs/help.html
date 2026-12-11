@@ -372,6 +372,7 @@ SHUTDOWN;             -- stop the database (a server needs --allow-shutdown)</pr
  Cherry |    12.5
  Apple  |     9.0
 (2 rows)</pre>
+      <p><strong>Limits of a server.</strong> The administrator sets them with <code>SET SERVER 'max-rows' = 100000;</code> (also <code>max-answer</code> in MiB and <code>statement-timeout</code> in seconds; 0 is no limit). They change at once and are saved in <code>server.conf</code>; <code>SHOW SERVER SETTINGS;</code> lists them.</p>
   </section>
 
   <section id="expr">
@@ -594,6 +595,7 @@ SHOW LOCKS [table];                           -- who holds what, and for how lon
       <li>A lock held for more than five minutes is taken back when someone else wants the cell, and the session that lost it hears <code>lock_lost</code>.</li>
       <li>The interactive shell on a data directory has no session, so <code>LOCK</code> gives an error there. The details are in <a href="remote.md">remote.md</a>.</li>
     </ul>
+      <p><strong>Limits of a server.</strong> <code>SET SERVER 'lock-timeout' = 10;</code> (seconds; also <code>lock-timeout-max</code>, <code>hold-limit</code>, <code>lock-warn</code> and <code>transaction-timeout</code>, and <code>group-commit-ms</code> for the disk) change at once and are saved in <code>server.conf</code>.</p>
   </section>
 
   <section id="transactions">
@@ -651,10 +653,11 @@ DROP QUEUE;                                   -- removes the queue with all its 
       <li>In a database with transactions a job is all of it or none. A run that fails, or that a stopped server cut off, is not run again by itself: <code>RUN QUEUE</code> tries again.</li>
       <li>A one-time job that is done is kept for 7 days, one that failed for 30. More in <a href="queue.md">queue.md</a>.</li>
     </ul>
+      <p><strong>Settings.</strong> The server runs queues only with <code>queue = yes</code> in <code>server.conf</code> (a restart). <code>SET SERVER 'queue-keep' = 7;</code> (days; also <code>queue-keep-failed</code> and <code>queue-max-run</code>) change at once.</p>
   </section>
   <section id="backup">
     <h2>Backup</h2>
-    <p class="sum">A copy of the databases as they were at one moment, made while the server runs and the others go on reading and writing. The server needs <code>backup-dir</code> in <code>server.conf</code> (or <code>--backup-dir</code>), which is read at start.</p>
+    <p class="sum">A copy of the databases as they were at one moment, made while the server runs and the others go on reading and writing. The server needs a directory for them: the administrator sets it with <code>SET SERVER 'backup-dir' = '/srv/sunset/backups';</code> (saved in <code>server.conf</code>, also while the server runs; the backups that are in the old directory move with it, by renaming, so on the same file system), or <code>backup-dir</code> in <code>server.conf</code> or <code>--backup-dir</code> at start.</p>
 <pre class="syn">BACKUP DATABASE shop;                         -- the administrator; named from the time
 BACKUP ALL DATABASES AS 'before';             -- or with a name of your own
 BACKUP ALL DATABASES KEEP 3;                  -- then remove older ones, so that 3 are left
@@ -663,7 +666,7 @@ BACKUP ALL DATABASES KEEP 3 BY QUEUE DAILY AT 02:00 NAMED nightly;   -- every ni
     <ul>
       <li><code>BACKUP</code> answers when the backup is complete and on disk. Only what would replace a table file (<code>DROP TABLE</code>, <code>ALTER TABLE</code>, <code>DROP DATABASE</code>, <code>ALTER DATABASE</code>, <code>DROP QUEUE</code>) waits for it.</li>
       <li>A backup is a data directory without the index files. To look at one, open a <strong>copy</strong> of it with <code>sunset -d</code>.</li>
-      <li>To put a database back, stop the server and copy its directory from the backup into the data directory.</li>
+      <li>To put a database back, use <code>RESTORE DATABASE shop FROM 'label';</code> (it never writes over a database that is there: use <code>AS</code> for another name). <code>BY QUEUE</code> needs <code>queue = yes</code> in <code>server.conf</code>.</li>
       <li><code>KEEP n</code> counts and removes only backups that were made with <code>KEEP</code> of the same thing, after the new one is complete. Those made without it, or with <code>AS</code>, are never removed, and neither is one whose directory you have renamed.</li>
       <li>A backup on the same disk as the data is no protection against a broken disk. More in <a href="backup.md">backup.md</a>.</li>
     </ul>

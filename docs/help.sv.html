@@ -372,6 +372,7 @@ SHUTDOWN;             -- stäng databasen (en server kräver --allow-shutdown)</
  Cherry |    12.5
  Apple  |     9.0
 (2 rows)</pre>
+      <p><strong>Gränser i en server.</strong> Administratören sätter dem med <code>SET SERVER 'max-rows' = 100000;</code> (även <code>max-answer</code> i MiB och <code>statement-timeout</code> i sekunder; 0 är ingen gräns). De ändras direkt och sparas i <code>server.conf</code>; <code>SHOW SERVER SETTINGS;</code> listar dem.</p>
   </section>
 
   <section id="expr">
@@ -594,6 +595,7 @@ SHOW LOCKS [table];                           -- vem som håller vad, och hur l�
       <li>Ett lås som hållits i mer än fem minuter tas tillbaka när någon annan vill ha cellen, och sessionen som förlorade det får <code>lock_lost</code>.</li>
       <li>Det interaktiva skalet mot en datakatalog har ingen session, så <code>LOCK</code> ger ett fel där. Detaljerna finns i <a href="remote.md">remote.md</a>.</li>
     </ul>
+      <p><strong>Gränser i en server.</strong> <code>SET SERVER 'lock-timeout' = 10;</code> (sekunder; även <code>lock-timeout-max</code>, <code>hold-limit</code>, <code>lock-warn</code> och <code>transaction-timeout</code>, samt <code>group-commit-ms</code> för disken) ändras direkt och sparas i <code>server.conf</code>.</p>
   </section>
 
   <section id="transactions">
@@ -652,10 +654,11 @@ DROP QUEUE;                                   -- tar bort kön med alla jobb</pr
       <li>I en databas med transaktioner blir allt i jobbet gjort eller inget. En körning som misslyckas, eller som avbröts av att servern stoppades, körs inte om av sig själv: <code>RUN QUEUE</code> försöker igen.</li>
       <li>Ett engångsjobb som lyckats sparas i 7 dagar, ett som misslyckats i 30. Mer i <a href="queue.md">queue.md</a>.</li>
     </ul>
+      <p><strong>Inställningar.</strong> Servern kör köer bara med <code>queue = yes</code> i <code>server.conf</code> (en omstart). <code>SET SERVER 'queue-keep' = 7;</code> (dagar; även <code>queue-keep-failed</code> och <code>queue-max-run</code>) ändras direkt.</p>
   </section>
   <section id="backup">
     <h2>Säkerhetskopior</h2>
-    <p class="sum">En kopia av databaserna som de var i ett visst ögonblick, gjord medan servern går och de andra fortsätter att läsa och skriva. Servern behöver <code>backup-dir</code> i <code>server.conf</code> (eller <code>--backup-dir</code>), som läses vid start.</p>
+    <p class="sum">En kopia av databaserna som de var i ett visst ögonblick, gjord medan servern går och de andra fortsätter att läsa och skriva. Servern behöver en katalog för dem: administratören sätter den med <code>SET SERVER 'backup-dir' = '/srv/sunset/backups';</code> (sparas i <code>server.conf</code>, även medan servern går; säkerhetskopiorna i den gamla katalogen flyttas med, genom namnbyte, så den måste ligga på samma filsystem), eller <code>backup-dir</code> i <code>server.conf</code> eller <code>--backup-dir</code> vid start.</p>
 <pre class="syn">BACKUP DATABASE shop;                         -- administratören; namnet tas från tiden
 BACKUP ALL DATABASES AS 'before';             -- eller med ett eget namn
 BACKUP ALL DATABASES KEEP 3;                  -- ta sedan bort äldre, så att 3 finns kvar
@@ -664,7 +667,7 @@ BACKUP ALL DATABASES KEEP 3 BY QUEUE DAILY AT 02:00 NAMED nightly;   -- varje na
     <ul>
       <li><code>BACKUP</code> svarar när kopian är klar och ligger på disk. Bara det som skulle byta ut en tabellfil (<code>DROP TABLE</code>, <code>ALTER TABLE</code>, <code>DROP DATABASE</code>, <code>ALTER DATABASE</code>, <code>DROP QUEUE</code>) väntar på den.</li>
       <li>En säkerhetskopia är en datakatalog utan indexfilerna. Vill du titta i en, öppna en <strong>kopia</strong> av den med <code>sunset -d</code>.</li>
-      <li>Återställ en databas genom att stoppa servern och kopiera dess katalog från säkerhetskopian till datakatalogen.</li>
+      <li>Återställ en databas med <code>RESTORE DATABASE shop FROM 'etikett';</code> (den skriver aldrig över en databas som finns: använd <code>AS</code> för ett annat namn). <code>BY QUEUE</code> kräver <code>queue = yes</code> i <code>server.conf</code>.</li>
       <li><code>KEEP n</code> räknar och tar bara bort kopior som gjorts med <code>KEEP</code> av samma sak, och först när den nya är klar. De som gjorts utan, eller med <code>AS</code>, tas aldrig bort, och inte heller en vars katalog du har döpt om.</li>
       <li>En kopia på samma disk som data skyddar inte mot en trasig disk. Mer i <a href="backup.md">backup.md</a>.</li>
     </ul>
