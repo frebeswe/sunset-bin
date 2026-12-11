@@ -476,6 +476,7 @@ UPDATE task SET title = 'new' WHERE id = 1 AND version = 3;    -- 0 rows if some
     <ul>
       <li><code>VERSION</code> as the whole rule is the column plus one. It is how you tell that a row has changed since you read it. A table with a column called <code>version</code> writes <code>version + 1</code> for the column.</li>
       <li>The rules run only when the <code>UPDATE</code> gives the row a value that it did not have. A column that the statement sets is left as it is.</li>
+      <li>In Sunset Studio, <em>Edit row</em> shows such a column empty, with its rule as the hint (<code>NOW when saved</code>): left empty it is set by the rule, and a value written in it is kept. The cell of the column says the same when it is opened on its own.</li>
       <li><code>INSERT</code> and <code>MOVE</code> do not run the rules. A column that a rule uses cannot be renamed or dropped.</li>
     </ul>
     <h3>DEFAULT</h3>

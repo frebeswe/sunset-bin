@@ -476,6 +476,7 @@ UPDATE task SET title = 'new' WHERE id = 1 AND version = 3;    -- 0 rader om nå
     <ul>
       <li><code>VERSION</code> som hela regeln är kolumnen plus ett. Så ser man att en rad har ändrats sedan man läste den. En tabell med en kolumn som heter <code>version</code> skriver <code>version + 1</code> för kolumnen.</li>
       <li>Reglerna körs bara när <code>UPDATE</code> ger raden ett värde som den inte hade. En kolumn som satsen själv sätter lämnas som den är.</li>
+      <li>I Sunset Studio visar <em>Edit row</em> en sådan kolumn tom, med regeln som ledtråd (<code>NOW when saved</code>): lämnas den tom sätter regeln den, och ett värde du skriver i den behålls. Kolumnens cell säger samma sak när den öppnas för sig.</li>
       <li><code>INSERT</code> och <code>MOVE</code> kör inte reglerna. En kolumn som en regel använder kan inte döpas om eller tas bort.</li>
     </ul>
     <h3>DEFAULT</h3>
