@@ -397,8 +397,10 @@ like a line of the file, and then:
   the setting in `server.conf` is changed too (in place; the rest of the file and its comments are kept, and the file is made if
   it is not there), so that what runs and what the file says agree; the log has a line about the change;
 - `cpu-affinity`, `cpu-priority`, `io-threads` and `read-threads` are set when the server starts and need a restart;
+- **`backup-dir`** changes at once too, and the backups of the old directory are moved to the new one (`docs/backup.md`, section
+  4.1): by renaming, all or none, on the same file system, not while a backup is made, and not if a flag gave it;
 - the settings that decide where and how the server is reached, who may do what or where files are written (`listen`, `tls-cert`,
-  `tls-key`, `log`, `backup-dir`, `insecure-http`, `allow-shutdown`, `require-client`, `queue`) are **refused** while the server runs, with a message that says to change
+  `tls-key`, `log`, `insecure-http`, `allow-shutdown`, `require-client`, `queue`) are **refused** while the server runs, with a message that says to change
   the file and restart: a prompt that can be reached over a network must not be able to open the server to the network or
   switch off encryption;
 - a setting that the server was started with a **flag** for is changed and saved too, but the flag wins again after a restart,

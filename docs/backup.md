@@ -122,13 +122,36 @@ DROP BACKUP 'label';
 - `SHOW BACKUPS` lists the label, the databases, the files, the size and the time of each backup in the directory.
 - The server writes a line in its log when a backup is made or has failed.
 
-**Where** is the setting `backup-dir` (`server.conf` or `--backup-dir`). It is read at start only and has no default, so a client
-can choose the label of a backup but not where on the computer it is written. In `server.conf` a path that is not absolute is in
-the data directory; given as a flag it is meant from where the program is started, as other files are.
+**Where** is the setting `backup-dir` (`server.conf` or `--backup-dir`). It has no default, so a client can choose the label of a
+backup but not where on the computer it is written; only the administrator can change it (section 4.1). In `server.conf` a path
+that is not absolute is in the data directory; given as a flag it is meant from where the program is started, as other files are.
 
 A backup holds all the data, so what Sunset makes for it can be entered only by its owner (mode 0700): the directory `backup-dir`
 when Sunset makes it (the directories above it are made as any directory is), each backup and the directory of each database in it.
 A `backup-dir` that is there already is left as it is, whatever its mode.
+
+### 4.1 Changing the directory
+
+`SET SERVER 'backup-dir' = '/srv/sunset/backups';` (also `SHOW SERVER SETTINGS` for what it is now) sets the directory from the
+prompt of the shell, in Sunset Studio or over the API, for the administrator, and also while the server runs. It is saved in
+`server.conf` at once, and the next backup is made there. **The backups that are in the old directory move with it**, so that
+`SHOW BACKUPS`, `RESTORE`, `DROP BACKUP` and `KEEP` still find them: the answer says how many ("2 backups moved").
+
+- Only **finished backups** move (a directory with the marker of a backup, under a label). What is being made (`.partial`), what
+  is being removed (`.removing`), a directory that is not a backup and any other file stay where they are. The old directory is
+  not removed.
+- A backup is moved by renaming its directory, which is instant and cannot leave one half moved. So the new directory has to be
+  on the **same file system** as the old; if it is not, nothing is moved and the change is refused, with the advice to copy the
+  backups there yourself and then change the setting (there is then nothing left to move). Copying several gigabytes inside one
+  statement, where a stop or a mistake leaves half of a backup, is not worth it.
+- **All or none.** A name that the new directory already has, a new directory inside the old one (or the other way round) or a
+  rename that fails is refused with nothing changed (the ones that were moved are moved back). The new directory is made, with
+  mode 0700, when there is something to move into it.
+- It is refused while a backup is being made, and a directory that was given with `--backup-dir` is not changed online: the flag
+  would win again after a restart and look where the backups no longer are. Change the flag, or use `server.conf`.
+- A shell that has the data directory to itself (no server runs) moves them in the same way, and the change is for the next
+  server that starts there.
+- An empty value means no backups from now on; nothing is moved.
 
 A local shell that has the data directory to itself makes the same backup before it answers, since there is nothing to do beside
 it.
@@ -226,7 +249,8 @@ rows from it, open a **copy** of it with `sunset -d`: opening a data directory w
 | How is the copy kept consistent? | Note the lengths, and undo the later marks in the copy | The files only grow, and one byte of a record is all that changes; no copy of pages, no log |
 | A new backup format? | No, a data directory | It can be opened and looked at with the program as it is |
 | Index files in the backup? | No | Those of a changed table are not trusted |
-| Who chooses where it is written? | The settings of the server, at start | A client over the network must not write wherever the server can |
+| Who chooses where it is written? | The administrator, with `SET SERVER 'backup-dir'`, or the settings of the server | A client of a context must not write wherever the server can; the administrator can already read all the data, and backups are made with mode 0700 and never over a label that is there |
+| What happens to the backups when it changes? | They move, by renaming; all or none; the same file system only | They have to be found where they are looked for; a rename is instant and cannot leave half a backup |
 | Who may read a backup? | Its owner: the directories are made with mode 0700 | A backup is the whole database, and a data directory is not meant to be read by others |
 | When does the statement answer? | When the backup is complete | A script or a job knows that it has a backup, without asking again |
 | Which statements wait? | All of a kind, such as every `ALTER TABLE` | Few are run while a backup is made, and a rule that is simple to say is simple to keep right |
@@ -250,7 +274,7 @@ compression and encryption; writing to another computer;
 `tests/test_backup.c` holds back the copying thread and then inserts, updates, deletes and commits, with one transaction open
 over the moment. The backup has to give exactly the rows that were there at the moment. It also covers several databases of which
 one is closed, the statements of section 4, a client that goes away, a server that stops in the middle, the labels, who may run
-the statements, the jobs of the queue, what `KEEP` removes and leaves, and the modes of the directories that Sunset makes (not on Windows), and `DROP BACKUP` (the one and only, a label that is not a backup, one being made, a transaction, who may), and `RESTORE`: under the same and another name, the same rows and indexes, a copy that is independent of the backup and the original, a name in use, a label that is not a backup (a path, a `.partial`, a directory without the marker), all or none, what a stop left, a transaction, a client that is not the administrator, a job. `tests/test_server.c` does the same over HTTP: the
+the statements, the jobs of the queue, what `KEEP` removes and leaves, and the modes of the directories that Sunset makes (not on Windows), and `DROP BACKUP` (the one and only, a label that is not a backup, one being made, a transaction, who may), and moving the backups with `backup-dir` (what moves and what stays, a name in use, inside each other, none, back again), and `RESTORE`: under the same and another name, the same rows and indexes, a copy that is independent of the backup and the original, a name in use, a label that is not a backup (a path, a `.partial`, a directory without the marker), all or none, what a stop left, a transaction, a client that is not the administrator, a job. `tests/test_server.c` does the same over HTTP, and changes `backup-dir` with `SET SERVER` (moved, a clash, inside, a flag, `server.conf`): the
 others are served, a statement that waits times out or goes on, and the wait for the backup outlasts the longest lock wait. It is
 also run with I/O and read threads.
 
