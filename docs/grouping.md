@@ -43,20 +43,30 @@ SELECT row_context, COUNT(*) FROM orders GROUP BY row_context; -- the administra
 | `COUNT(DISTINCT x)` | the number of different values of `x` that are not NULL | 0 |
 | `SUM(x)` | the sum; an `INT` stays an `INT` (an error on overflow, as `+` gives), a `REAL` is a `REAL` | NULL |
 | `AVG(x)` | the mean, a `REAL` | NULL |
+| `SUM(DISTINCT x)`, `AVG(DISTINCT x)` | the same, of each different value once | NULL |
+| `STRING_AGG(x, sep)` | the values as text, joined by `sep`, in the order of the rows; `STRING_AGG(DISTINCT x, sep)` each different value once, in the order that it was first met | NULL |
 | `MIN(x)`, `MAX(x)` | the smallest and largest value of any type (numbers, text, dates), in the order that `ORDER BY` uses | NULL |
 
 - NULL is left out of every aggregate but `COUNT(*)`, as in SQL.
 - `SUM` and `AVG` of text or a date are refused when the statement is bound and the type is known
   (`expr_static_type`), and otherwise when a value of the wrong type is met ("SUM needs numbers, got TEXT").
 - An aggregate takes any expression (`SUM(qty * price)`), but not another aggregate (`SUM(MAX(x))` is refused) and not
-  a sub-query. `DISTINCT` is for `COUNT` only.
-- `COUNT`, `SUM`, `AVG`, `MIN` and `MAX` are aggregates only when `(` follows: a column called `min` stays a column.
+  a sub-query. `DISTINCT` is for `COUNT`, `SUM`, `AVG` and `STRING_AGG`; for `MIN` and `MAX` it would change nothing, and
+  they refuse it.
+- `STRING_AGG(x, sep)` takes a value of any type (a number or a date as its text, as `CONCAT` does) and a separator that
+  is a text in quotes or a `?`, the same for every row. NULL values are left out, with no separator for them, and a
+  group with no value gives NULL.
+- `SUM(DISTINCT x)` and `AVG(DISTINCT x)` of an `INT` overflow as `SUM(x)` does, and a `REAL` sum is added in the order
+  that the values were first met, so it is the same in any number of threads.
+- `COUNT`, `SUM`, `AVG`, `MIN`, `MAX` and `STRING_AGG` are aggregates only when `(` follows: a column called `min` stays a column.
 
 ### 2.2 GROUP BY and HAVING
 
 - `GROUP BY` takes expressions: columns (`customer_id`), expressions (`TRUNC(created, 'month')`), and the names that
-  the select list gives with `AS` (`GROUP BY total`). It does not take positions (`GROUP BY 1`): a number is a value
-  in this language.
+  the select list gives with `AS` (`GROUP BY total`). **A whole number alone is a position**: `GROUP BY 1, 2` is the
+  first and second item of the select list, taken at once when the statement is read (so it is the item itself, with no
+  difference in how it is run). A position that is outside the list, a `*` and an aggregate are refused. A number
+  inside an expression (`GROUP BY 1 + 0`) is still a value.
 - **Every item of the select list** is an aggregate, an expression of the `GROUP BY` (the same text, after the `AS`
   names are put in), or made of those: `SELECT customer_id, COUNT(*) * 2 AS twice`. A column that is in neither is
   refused with its name: "the column 'qty' is neither in GROUP BY nor in an aggregate". Some databases pick a value of
@@ -126,7 +136,10 @@ It runs on a read thread when that is a long read.
 A grouping that is a long read is divided as a scan is. The matching rows are cut into chunks of 16 384
 (`SCAN_CHUNK_ROWS`), each chunk makes its own groups in the thread that takes it, and the owner of the statement merges
 them in the order of the chunks (`group_matches`, `agg_merge`): `COUNT` adds up, `COUNT(DISTINCT)` takes the union of
-the sets, `MIN` and `MAX` keep the first of equal values, `SUM` and `AVG` add the sums of the chunks. A scan with no
+the sets, `MIN` and `MAX` keep the first of equal values, `SUM` and `AVG` add the sums of the chunks, and `STRING_AGG`
+joins the texts of the chunks in their order. `SUM`, `AVG` and `STRING_AGG` of `DISTINCT` values keep only the set of the values (in the order that they were first
+met, which the merge keeps) and make their value when every chunk is in (`finish_distinct`), so an overflow is reported
+with the error of the statement. A scan with no
 `WHERE` is divided too, since the list of the rows of a grouping of a whole table is a large part of its time.
 
 **The same answer, to the last bit.** The sum of `REAL` values depends on the order in which it is added, and an `INT`
@@ -205,7 +218,9 @@ contexts below it, and a shared table adds the rows from above, as for any `SELE
 | The order of the groups without `ORDER BY` | the order of the `GROUP BY` values, also for `DISTINCT`; with `ORDER BY`, the values of the groups break its ties | the same answer every time, and what a reader expects |
 | NULL | left out of aggregates (not of `COUNT(*)`); one group; `IN` gives NULL as SQL does | what SQL and its users know |
 | `SUM` of `INT` | an `INT`, an error on overflow | as `+`; no silent change to `REAL` |
-| What `GROUP BY` takes | expressions and `AS` names, not positions | a number is a value in this language |
+| What `GROUP BY` takes | expressions, `AS` names, and a whole number alone as the position of a select item | reports are written with `GROUP BY 1, 2`; a number inside an expression is still a value |
+| `DISTINCT` of `SUM`, `AVG`, `STRING_AGG` | the set of values is kept and the value made at the end | the order of the values is the one met first, so the answer is the same in any number of threads |
+| The separator of `STRING_AGG` | a text or `?`, not an expression | it is the same for every row, and a value that is read once can be checked when the statement is read |
 | How a grouping is run | groups in a hash, then a table of the groups in memory, and the ordinary `SELECT` over it | the order, `LIMIT`, formats and limits are the ones that already exist |
 | `IN` with a list | one node, at most 10 000 values, the index used for values that do not change | a long list must not be a deep tree, and a list of keys is the common case |
 | Views that group | allowed, read only, run first | a row of it is not a row of a table |
@@ -213,8 +228,9 @@ contexts below it, and a shared table adds the rows from above, as for any `SELE
 
 ## 8. Not included
 
-- `GROUP BY 1` (positions), `ROLLUP`, `CUBE`, `GROUPING SETS`, and window functions (`OVER`).
-- `SUM(DISTINCT x)`, `AVG(DISTINCT x)`, `STRING_AGG` and other aggregates.
+- `ROLLUP`, `CUBE`, `GROUPING SETS`, and window functions (`OVER`).
+- An order inside `STRING_AGG` (`WITHIN GROUP (ORDER BY ...)`: the texts come in the order of the rows), and the other
+  aggregates (`MEDIAN`, `ARRAY_AGG`, `FIRST`, `LAST`).
 - Merging the groups of the chunks in several threads (a share of the groups each, by their hash). It would help a
   grouping with very many groups, which is rare in a report.
 
@@ -226,8 +242,11 @@ contexts below it, and a shared table adds the rows from above, as for any `SELE
   dates in `MIN` and `MAX`); `GROUP BY` and `HAVING` (NULL as a group, the order, `ORDER BY` of an aggregate and of an
   alias, `LIMIT` of groups, `max-rows`, the refusals); `DISTINCT` against `GROUP BY` all the items; a view that groups,
   summed again, against the totals of the table.
+- `test_grouping` checks also `GROUP BY` positions against the same statement with the names, `SUM(DISTINCT)`,
+  `AVG(DISTINCT)`, `STRING_AGG` (with and without `DISTINCT`, NULL, no rows, a `?` as the separator); `test_parser`
+  the refusals (a position outside the list, a `*`, an aggregate, a missing separator, `MIN(DISTINCT)`).
 - `test_views_in_contexts` (in `tests/test_contexts.c`) checks `IN` and grouping in each context and for a client.
-- `test_scan` runs 16 grouping statements (NULL, text, `COUNT(DISTINCT)`, `HAVING`, `ROW_CONTEXT`, no rows, errors in a
+- `test_scan` runs 21 grouping statements (NULL, text, `COUNT(DISTINCT)`, `HAVING`, `ROW_CONTEXT`, no rows, errors in a
   key and in an aggregate, an overflow, three contexts) and one of 3 000 groups in chunks of 3 to 100 000 rows on 1 to 8
   threads against the engine thread, and five sums of `REAL` against one thread with chunks of the same size, to the last
   bit; also under ThreadSanitizer.

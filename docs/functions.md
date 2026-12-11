@@ -72,7 +72,42 @@ In a `WHERE`, `created = '2026-11-24'` already finds every row of that day (the 
 day) and uses an index on `created`; `TRUNC(created) = '2026-11-24'` finds the same rows but reads every row, as
 any function of a column does. `TRUNC` is meant for the select list and `GROUP BY`.
 
-### 2.4 NULL and choices
+### 2.4 Formatting: TO_CHAR
+
+`TO_CHAR(x, pattern)` is the text of a date or a number in a pattern; it is a `TEXT`, and `NULL` when `x` is. Which
+pattern is read follows the type of `x`: a `DATE` (or a text that is a date) takes a date pattern, an `INT` or a
+`REAL` a number pattern.
+
+**Dates.** The parts are found in any case; a name takes the case of its pattern (`MON` is `NOV`, `Mon` is `Nov`, `mon`
+is `nov`; the same for `MONTH`, `DY` and `DAY`). Names are English and are not padded. What is not a letter is kept as
+it is, and text is written in double quotes: `'YYYY"T"HH24'`. Any other letter is an error.
+
+| Part | Gives |
+|---|---|
+| `YYYY`, `YY` | the year, 4 digits or the last 2 |
+| `Q` | the quarter, 1 to 4 |
+| `MM`, `MON`, `MONTH` | the month: 01 to 12, `Nov`, `November` |
+| `IW` | the ISO week, 01 to 53 (as `WEEK`) |
+| `DDD`, `DD`, `D` | the day of the year (001 to 366), of the month (01 to 31), of the week (1 Monday to 7 Sunday, as `WEEKDAY`) |
+| `DY`, `DAY` | the day of the week: `Tue`, `Tuesday` |
+| `HH24`, `HH12` (or `HH`), `MI`, `SS` | the hour 00 to 23, 01 to 12, the minute, the second, each in 2 digits |
+| `MS`, `US` | the milliseconds (3 digits), the microseconds (6 digits) of the second |
+| `AM`, `PM` (or `am`, `pm`) | `AM` or `PM` (`am`, `pm`) for the hour |
+
+`TO_CHAR(created, 'YYYY-MM-DD HH24:MI')` is `2026-11-24 21:27`; `TO_CHAR(created, 'Dy DD Mon YY')` is `Tue 24 Nov 26`.
+
+**Numbers.** `9` is a digit that is a blank in front of the number, `0` a digit that is shown as `0` in front, `,` a
+thousands separator (shown only after a digit), `.` the decimal point. The number is rounded to the decimals of the
+pattern. The answer is as wide as the pattern with a place in front for the sign, so numbers in a column line up: a
+negative number has its `-` right before the first digit. `FM` at the start takes away the blanks, the place of the
+sign and the `0` at the end of 9-decimals; `S` after it always gives a sign. A number with more digits than the
+pattern has gives `#` as many as the pattern.
+
+`TO_CHAR(1234567.891, '9,999,999.99')` is `" 1,234,567.89"`, `TO_CHAR(-1234.5, '99,999.00')` is `" -1,234.50"`,
+`TO_CHAR(42, '0000')` is `" 0042"`, `TO_CHAR(1234, 'FM9,999')` is `"1,234"`, `TO_CHAR(12345, '999')` is `"###"`.
+An `INT` is formatted from its digits, so no large `INT` loses any.
+
+### 2.5 NULL and choices
 
 | Function | Gives | Example |
 |---|---|---|
@@ -84,7 +119,7 @@ any function of a column does. `TRUNC` is meant for the select list and `GROUP B
 
 `COALESCE`, `GREATEST` and `LEAST` take up to 32 values.
 
-### 2.5 Types
+### 2.6 Types
 
 | Function | Gives |
 |---|---|
@@ -145,12 +180,14 @@ that is a date with `CAST(? AS DATE)`, which is one moment.
 | How a date at 00:00:00 is written | as the day only (`2026-11-24`), everywhere | `TRUNC(created)` shows what is asked for, and the value is the same |
 | Positions and lengths of text | in characters, from 1, negative from the end | `å` is one letter to the user |
 | A wrong type or number of arguments | an error that names the function | as in the rest of sunset: no silent `NULL` |
+| Formatting | one function, `TO_CHAR`, with the patterns that Oracle and PostgreSQL share for the common parts | reports are written with it, and the pattern is known from elsewhere |
 | Where the functions live | a node of their own and a table in `src/func.c`, not among the values that sunset makes | a function of values takes any number of arguments and depends on the row; a value that sunset makes does neither |
 
 ## 7. Not included
 
-- Formatting dates and numbers with a pattern (`TO_CHAR(d, 'DD Mon YYYY')`, a thousands separator): that is one
-  function with a language of its own.
+- The rest of the patterns of `TO_CHAR` in other databases (`FM` in dates, `PR`, `RN`, `L`, `th`, names in other
+  languages, padded names), and `TO_DATE` and `TO_NUMBER` (read a text with a pattern; `CAST` reads the standard
+  forms).
 - Regular expressions, `SPLIT`, functions of JSON, and functions that the user defines.
 - Time zones: every date is UTC.
 
@@ -160,5 +197,7 @@ that is a date with `CAST(? AS DATE)`, which is one moment.
   positions, `NULL`, every error; halves, a negative `n`, `INT` and `REAL`; each unit of `TRUNC`, ISO weeks across
   the new year, leap days; `COALESCE`, `NULLIF`, `GREATEST`, `LEAST`, `CASE` and `CAST`, also in `GROUP BY` and
   `ORDER BY`; and the types of a view's columns in `DESCRIBE`.
+- `test_functions` checks `TO_CHAR` of dates (every part, the case of names, text in quotes, an ISO week at the new
+  year) and of numbers (grouping, zeros, signs, `FM`, a number that does not fit, an `INT` of 19 digits) and its errors.
 - `test_date` and `test_gen` cover the day written without its time, and every test that shows dates follows it.
 - `test_grammar` and `test_complete` cover `CASE` and the functions in Tab; the fuzz test parses them.
