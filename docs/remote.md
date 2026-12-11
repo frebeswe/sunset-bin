@@ -401,7 +401,7 @@ like a line of the file, and then:
 - **`backup-dir`** changes at once too, and the backups of the old directory are moved to the new one (`docs/backup.md`, section
   4.1): by renaming, all or none, on the same file system, not while a backup is made, and not if a flag gave it;
 - **`anonymous-files`** and **`binary-catalog`** change at once as well, and the next `CREATE DATABASE` follows them: its table and index
-  files get names of 8 digits, and its catalog and contexts are kept in the binary form (`docs/storage.md`, section 3.4). A database that
+  files get names of 16 random characters (and no ending), and its catalog and contexts are kept in the binary form (`docs/storage.md`, section 3.4). A database that
   is there is not changed; `ALTER DATABASE ... SET FILE NAMES` and `SET CATALOG FORMAT` do that. The flags are `--anonymous-files`
   and `--binary-catalog`;
 - the settings that decide where and how the server is reached, who may do what or where files are written (`listen`, `tls-cert`,

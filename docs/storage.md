@@ -120,7 +120,7 @@ view cheap SELECT id FROM products WHERE price < 10
   order (README, "Foreign keys").
 - `index NAME TABLE COLS [unique] [pk] [file NAME]`: an index, its columns in the order of the key, separated by commas, and the
   name of its file without `.idx` when that is not the name of the index (section 3.4).
-- `filenames anonymous` (after `transactions`, when there is one): the files that are made from now on get names of 8 digits
+- `filenames anonymous` (after `transactions`, when there is one): the files that are made from now on get names of 16 random characters
   (section 3.4). Without the line they are named after the table and the index.
 - `lookup NAME value|position blank|noblank text|int|real [shared|ordinary]`: a lookup list (README, "Lookup lists"), and one line
   `item S D N VALUE` for each of its values in the order of their positions. The three numbers are the ids of the context of the
@@ -172,11 +172,24 @@ dot and not `..` inside, at most 96 characters; that is what keeps it inside the
   A name that another table (or index) uses, one that the table has already, and one that a file in the directory has (a file that
   nothing uses and that is not to be written over) are refused. For an index, the name of the index itself means that the file
   follows the name again.
-- `ALTER DATABASE d SET FILE NAMES ANONYMOUS` gives every file a name of 8 random digits (`48201937.tbl`) and makes the files that are
-  made later such names too: a new table, an index, the file that `ADD COLUMN` writes. An anonymous name is 8 digits because
-  nothing else is: a table and an index are named like an identifier, which does not start with a digit, so the name tells whether a
-  file has been made anonymous. The digits come from the random bytes of the system and are checked against every file name that
-  the database uses and every file in the directory. `SET FILE NAMES NAMED` goes back: the files of the tables are named after
+- `ALTER DATABASE d SET FILE NAMES ANONYMOUS` gives every file a name of 16 random characters (`40a1c7e5b2d96f38`) and makes the files that are
+  made later such names too: a new table, an index, the file that `ADD COLUMN` writes. The name has no ending, so a file does not say
+  whether it holds a table or an index (the directory of a database that is to be encrypted later should not). Such a name is a
+  digit and then 15 characters of 0-9 and a-f: a table and an index are named like an identifier, which does not start with a digit,
+  so the name tells whether a file has been made anonymous, and so whether it has an ending (`file_name_is_anonymous`). The
+  characters come from the random bytes of the system and are checked against every file name that the database uses and every file
+  in the directory. What a file is, where the name does not say, is told by its first four bytes (`SNTB` for a table, `SIDX` for an
+  index): `BACKUP` and `SHOW STORAGE` read them (an index is only a cache and is not copied). A database that was made anonymous by
+  an earlier version has names of 8 digits and the endings: they are named files like any other, and the same statement gives them
+  the new names.
+- The same statement gives the catalog and the file of contexts names of that kind too, and `NAMED` gives back `catalog` and
+  `contexts`. They are found by what they begin with: the catalog by the line `sunset-catalog 2`, the file of contexts by
+  `sunset-contexts 1` (in the text form, or as the first word of the binary form, `binfmt_what`), among the files of the directory
+  that have an anonymous name; a file called `catalog` or `contexts` is looked for first (`db_meta_path`). The catalog is written
+  where it is, atomically, and then moved to the name it should have with one rename, so the directory has one catalog at any
+  moment; a stop between the two leaves it under the old name, where it is found, and it is moved when the database is opened.
+  Finding a database costs a look at the first bytes of its files while it has no file called `catalog`, so an open database is
+  not looked for again at each statement. The journal of a commit (`journal`) is in the directory only while a COMMIT is made. `SET FILE NAMES NAMED` goes back: the files of the tables are named after
   the tables (`customer`, or `customer.1` if that is used), and the files of the indexes after the indexes.
 - A table is moved to its new file the way `ADD COLUMN` moves it (section 7): the rows are written to a new file and synced, the
   catalog is replaced to point at it, and the old file is deleted. A stop at any moment leaves the table whole under one name or the
@@ -412,7 +425,7 @@ each restart (section 12).
 | How an index file is trusted | by the size, live rows and dead records of the table file, and its own order | any change to the table makes it stale, so stale files are never used |
 | When index files are written | when the database is closed | nothing has to be written while statements run |
 | How files are replaced | a temporary file, synced, renamed over the old one | a reader or a crash finds a whole old or a whole new file |
-| What a file is called | what the catalog says: the name of the table or index, or another name that a person gives or that the system makes up (8 digits) | the name of a file is not the name of a table, so a directory need not say what it holds |
+| What a file is called | what the catalog says: the name of the table or index, or another name that a person gives or that the system makes up (16 random characters, no ending; also for the catalog and the contexts) | the name of a file is not the name of a table, so a directory need not say what it holds |
 | How a file gets another name | a table: written to the new file, then the catalog, then the old file deleted; an index: only the catalog (and a new file at close) | the same safe order as a change of the columns, so a stop leaves the table whole; an index can be built again |
 | How a catalog is hidden | the same lines in a container with a check, not encryption | a reader that parses lines needs no second parser, the check finds damage, and the binary form can be undone without loss; encryption is the disk's work |
 | Where the defaults for new databases live | two yes/no settings of `server.conf`, and the form of a database is in its own files | a setting says how a database starts and not what it is; the databases that exist are changed one at a time, by a statement |
@@ -431,7 +444,8 @@ each restart (section 12).
 - Encrypting the files, or checksums on records (a record that is whole but changed is not noticed). The binary form of the catalog is
   not encryption (section 3.4).
 - Giving the files another name without writing a table again (a hard link or a rename, which a crash can leave half done).
-- Names of files that are chosen for a whole database in another way than 8 digits.
+- Names of files that are chosen for a whole database in another way than 16 random characters.
+- Hiding the journal of a transaction that is being committed (`journal`): it is in the directory for the moment of a COMMIT only.
 - Databases larger than memory, and tables that are read from the file when they are needed.
 - Compaction while the database is open, or by statement; it happens when a database is closed.
 - Saving an index file as the data changes.

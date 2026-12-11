@@ -36,7 +36,7 @@ for each column and the lines of its keys; in memory it is a `Table` (`src/table
   `IDENTITY` and `SEQUENCE` columns (`docs/values.md`, section 3.1), and whether it is **shared**.
 - A table has **one file**, `<table>.tbl`, a heap file that is only added to (`docs/storage.md`, section 4). The name of the file is the name of the table
   when it is made, and stays when the table is renamed. It can be given another name (`RENAME FILE`, section 5.1), and a database can make
-  the names of its files up, 8 digits each (`docs/storage.md`, section 3.4).
+  the names of its files up, 16 random characters each and no ending (`docs/storage.md`, section 3.4).
 
 **Names.** A table, a lookup list and a view can all stand after `FROM`, so they share their names in a database: a name that one of them has
 cannot be given to another (`docs/views.md`, section 1). An index, a database and a context have names of their own. A name is lower case,
