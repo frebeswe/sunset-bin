@@ -294,6 +294,8 @@ CREATE DATABASE name FROM DEMO [WITHOUT DATA];   -- the demo database built into
                                                  -- help demo says how, and what it has)
 DROP DATABASE [IF EXISTS] name;        -- removes the whole database
 ALTER DATABASE name RENAME TO new;      -- the directory gets the new name; the selected database stays selected
+ALTER DATABASE name SET FILE NAMES ANONYMOUS;   -- files of 8 digits that tell nothing (or NAMED: the names of the tables)
+ALTER DATABASE name SET CATALOG FORMAT BINARY;  -- catalog and contexts in a binary form (or TEXT)
 USE name;                              -- choose the database
 UNUSE;                                 -- leave it again
 
@@ -308,13 +310,15 @@ DROP TABLE [IF EXISTS] table;
 
 CREATE [UNIQUE] INDEX [IF NOT EXISTS] index ON table (column [, ...]);
 DROP INDEX [IF EXISTS] index;
-ALTER INDEX index RENAME TO new;           -- not the index of a primary key (pk_table)</pre>
+ALTER INDEX index RENAME TO new;           -- not the index of a primary key (pk_table)
+ALTER INDEX index RENAME FILE TO 'file';   -- the name of the file of the index</pre>
     <h3>Changing a table</h3>
 <pre class="syn">ALTER TABLE t ADD [COLUMN] c type [NOT NULL] [FIRST | AFTER d];
 ALTER TABLE t DROP COLUMN c;
 ALTER TABLE t MOVE COLUMN c FIRST;     -- or AFTER d: change the order of the columns
 ALTER TABLE t RENAME COLUMN c TO d;
 ALTER TABLE t RENAME TO u;
+ALTER TABLE t RENAME FILE TO 'file';   -- the name of the file of the table
 ALTER TABLE t ADD PRIMARY KEY (a [, ...]);
 ALTER TABLE t DROP PRIMARY KEY;
 ALTER TABLE t ALTER [COLUMN] c SET NOT NULL;      -- or DROP NOT NULL</pre>
@@ -322,7 +326,8 @@ ALTER TABLE t ALTER [COLUMN] c SET NOT NULL;      -- or DROP NOT NULL</pre>
       <li>A <strong>primary key</strong> makes its columns <code>NOT NULL</code> and builds a unique index named <code>pk_table</code>. It can have up to eight columns: the combination is unique.</li>
       <li>An <strong>index</strong> covers one to eight columns, sorted by the first, then the second, and so on. <code>CREATE UNIQUE INDEX</code> fails if there are duplicates, and later changes are checked. A unique index and a primary key cannot have <code>NULL</code> in their columns.</li>
       <li><code>ADD COLUMN</code> puts the column last (or <code>FIRST</code>, or <code>AFTER</code> another column), with <code>NULL</code> in the old rows. <code>MOVE COLUMN</code> changes the order of the columns, which is the order of <code>SELECT *</code> and of an <code>INSERT</code> without a column list: a script that relies on the order changes meaning, one with a column list does not. Keys, indexes and foreign keys follow their columns. <code>NOT NULL</code> is only allowed while the table is empty, because there are no default values. To add a required column to a table with rows: add it, fill it, then <code>ALTER COLUMN c SET NOT NULL</code>.</li>
-      <li><code>DROP COLUMN</code> is refused for the primary key, the only column and a column with an index (drop the index first). Adding, dropping or moving a column writes the table again, so it takes time in proportion to its size. The other changes are instant.</li>
+      <li><code>DROP COLUMN</code> is refused for the primary key, the only column and a column with an index (drop the index first). Adding, dropping or moving a column, and giving a file another name, writes the table again, so it takes time in proportion to its size. The other changes are instant.</li>
+      <li><strong>File names.</strong> A table is in <code>table.tbl</code> and an index in <code>index.idx</code>, unless told otherwise. <code>ALTER DATABASE ... SET FILE NAMES ANONYMOUS</code> gives every file a name of 8 digits (and the files that are made later), <code>NAMED</code> goes back, and <code>RENAME FILE TO</code> names one. <code>SET CATALOG FORMAT BINARY</code> keeps <code>catalog</code> and <code>contexts</code> in a binary form. It is not encryption: the names of the tables are still in the catalog. For a database that is made, the settings <code>anonymous-files</code> and <code>binary-catalog</code> of <code>server.conf</code> decide (<code>SET SERVER 'anonymous-files' = 'yes';</code>, no restart); <code>docs/storage.md</code>, section 3.4.</li>
     </ul>
     <h3>Looking around</h3>
 <pre class="syn">SHOW DATABASES;

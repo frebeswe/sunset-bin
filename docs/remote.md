@@ -361,7 +361,8 @@ is an error (`--init-config` makes it), and `--init-config` does not replace a f
 The file is read when the server starts. Each line is `name = value`; a line that starts with `#` is a comment, and a value may
 be in double quotes. The names are those of the flags without the dashes: `listen`, `tls-cert`, `tls-key`, `insecure-http`,
 `allow-shutdown`, `require-client`, `queue` (yes or no; `queue` runs the statements queued with `BY QUEUE`,
-`docs/queue.md`), `log`, `backup-dir` (where `BACKUP` writes, `docs/backup.md`), the limits of section 5.4, and settings that are in the file only, with no flag: `cpu-affinity`, `cpu-priority`,
+`docs/queue.md`), `log`, `backup-dir` (where `BACKUP` writes, `docs/backup.md`), `anonymous-files` and `binary-catalog` (yes or no: how a
+database that is made starts, `docs/storage.md`, section 3.4), the limits of section 5.4, and settings that are in the file only, with no flag: `cpu-affinity`, `cpu-priority`,
 `group-commit-ms` (section 5.6), `io-threads` (section 5.8) and `read-threads` (section 5.10). The numbers are in the unit of the flag (seconds, kilobytes, megabytes). A path that is not absolute is taken
 from the data directory.
 
@@ -399,6 +400,10 @@ like a line of the file, and then:
 - `cpu-affinity`, `cpu-priority`, `io-threads` and `read-threads` are set when the server starts and need a restart;
 - **`backup-dir`** changes at once too, and the backups of the old directory are moved to the new one (`docs/backup.md`, section
   4.1): by renaming, all or none, on the same file system, not while a backup is made, and not if a flag gave it;
+- **`anonymous-files`** and **`binary-catalog`** change at once as well, and the next `CREATE DATABASE` follows them: its table and index
+  files get names of 8 digits, and its catalog and contexts are kept in the binary form (`docs/storage.md`, section 3.4). A database that
+  is there is not changed; `ALTER DATABASE ... SET FILE NAMES` and `SET CATALOG FORMAT` do that. The flags are `--anonymous-files`
+  and `--binary-catalog`;
 - the settings that decide where and how the server is reached, who may do what or where files are written (`listen`, `tls-cert`,
   `tls-key`, `log`, `insecure-http`, `allow-shutdown`, `require-client`, `queue`) are **refused** while the server runs, with a message that says to change
   the file and restart: a prompt that can be reached over a network must not be able to open the server to the network or

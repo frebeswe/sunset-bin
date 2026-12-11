@@ -35,7 +35,8 @@ for each column and the lines of its keys; in memory it is a `Table` (`src/table
 - A table has its **indexes** (the one of the primary key, and the others), its **foreign keys** (as the child), the **counters** of its
   `IDENTITY` and `SEQUENCE` columns (`docs/values.md`, section 3.1), and whether it is **shared**.
 - A table has **one file**, `<table>.tbl`, a heap file that is only added to (`docs/storage.md`, section 4). The name of the file is the name of the table
-  when it is made, and stays when the table is renamed.
+  when it is made, and stays when the table is renamed. It can be given another name (`RENAME FILE`, section 5.1), and a database can make
+  the names of its files up, 8 digits each (`docs/storage.md`, section 3.4).
 
 **Names.** A table, a lookup list and a view can all stand after `FROM`, so they share their names in a database: a name that one of them has
 cannot be given to another (`docs/views.md`, section 1). An index, a database and a context have names of their own. A name is lower case,
@@ -79,8 +80,9 @@ later one.
 
 An index name is unique in the whole database. An index is built from the rows that are in memory when it is made; it is checked against the memory
 limit once it is built, and **taken away again if it does not fit**, with a message that says how much it would need (`docs/remote.md`, section 5.9).
-`DROP INDEX` waits for the locks that other sessions hold in the table. `ALTER INDEX ... RENAME TO` changes the name in the catalog (the index file follows when the database is closed), and
-is refused for the index of a primary key, whose name follows the table.
+`DROP INDEX` waits for the locks that other sessions hold in the table. `ALTER INDEX ... RENAME TO` changes the name in the catalog (the index file follows when the database is closed, unless the index has a file name of its own), and
+is refused for the index of a primary key, whose name follows the table. `ALTER INDEX ... RENAME FILE TO 'name'` gives the file of the index
+another name than the index's (`docs/storage.md`, section 3.4); it works for the index of a primary key too, as only the file changes.
 
 ## 5. ALTER TABLE
 
@@ -95,6 +97,7 @@ undone, and the catalog is the commit point (`docs/storage.md`, section 7).
 | `ADD COLUMN ... FIRST \| AFTER c` | the same, at that place | the table is written again | yes |
 | `DROP COLUMN` | the column and its values are removed | the table is written again | yes |
 | `MOVE COLUMN c FIRST \| AFTER d` | the order of the columns changes | the table is written again | yes |
+| `RENAME FILE TO 'name'` | the file of the table gets that name; nothing else changes | the table is written again | no |
 | `RENAME COLUMN`, `RENAME TO` | the name changes; the keys, indexes, defaults, lists and foreign keys follow | instant | no |
 | `ADD PRIMARY KEY (...)`, `DROP PRIMARY KEY` | the key and its index are made or taken away | instant (the index is built in memory) | no |
 | `ALTER COLUMN c SET NOT NULL`, `DROP NOT NULL` | whether the column may be `NULL` | instant | no |
@@ -125,6 +128,9 @@ the database is closed. `ADD COLUMN` also looks at the memory limit first, since
 - **`RENAME COLUMN`** is refused for a column that the `COPY(...)` of a `DEFAULT` or an `ON UPDATE` rule uses and for a column that a view reads, and
   **`RENAME TO`** for a table that a view reads; both are refused for a name that is in use. The primary key index follows a renamed table
   (`pk_<table>`), and so do the foreign keys of other tables that refer to it.
+- **`RENAME FILE`** is refused for a name that is not a name for a file (lowercase letters, digits, `_` and `.`), one that the table has already, one
+  that another table's file has, and one that a file of the directory has (`docs/storage.md`, section 3.4). The rows are written to the new file before
+  the catalog is, so the table is whole whichever way a stop falls.
 - **`ADD PRIMARY KEY`** is refused for a table that has one (drop it first), if two rows have the same key or a row has `NULL` in a column of it (the
   message names the column and the number of rows), and for a column that is listed twice. The columns become `NOT NULL`.
 - **`DROP PRIMARY KEY`** is refused while a foreign key refers to it. The columns stay `NOT NULL`.
@@ -176,6 +182,7 @@ it must have its parent in its own context and not in one above it. The message 
 1. **ALTER TABLE.** `tests/test_engine.c`: `test_alter_table` (add, drop and rename of columns and tables, the refusals and their messages, a restart),
    `test_move_column`, `test_alter_primary_key`, `test_alter_not_null`, `test_alter_defaults`, and `test_alter_table_and_locks` (what waits and what does not, and
    that the locks of the session end), with `test_alter_shared` in `tests/test_contexts.c` for the rules of section 6.
+   `test_rename_file` and `test_file_names` in `tests/test_filenames.c` check `RENAME FILE` for a table and an index and what it refuses.
 2. **Keys and indexes.** `test_indexes`, `test_composite_keys`, `test_unique_index_not_null`, `test_index_range_rows`, `test_bulk_index` and
    `test_rename_index_and_database` in `tests/test_engine.c`; `test_shared_unique_index` in `tests/test_contexts.c`; and `tests/test_index.c` for
    the index itself (`docs/planner.md`, section 10).

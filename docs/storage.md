@@ -42,13 +42,13 @@ The format of the files is little endian throughout. A database can hold as much
 ├── tls/                 # the certificate and key of the server
 ├── history, settings    # the shell's history and settings (not part of any database)
 └── <database>/
-    ├── catalog          # text: the tables, columns, keys, indexes and foreign keys
-    ├── contexts         # text: the contexts of the database (only if it has any)
+    ├── catalog          # text (or the binary form, section 3.4): the tables, columns, keys, indexes and foreign keys
+    ├── contexts         # text (or binary): the contexts of the database (only if it has any)
     ├── lists            # text: the lookup lists (only if it has any)
     ├── views            # text: the views (only if it has any)
     ├── journal          # a transaction that was being made lasting (only after a crash)
-    ├── <table>.tbl      # the rows of a table (binary)
-    └── <index>.idx      # an index (binary, a cache)
+    ├── <table>.tbl      # the rows of a table (binary); the name is the table's, or another (section 3.4)
+    └── <index>.idx      # an index (binary, a cache); the name is the index's, or another
 ```
 
 - **Names are checked.** The name of a database, a table and an index is `a-z`, `0-9` and `_`, so an SQL statement cannot make a
@@ -118,7 +118,10 @@ view cheap SELECT id FROM products WHERE price < 10
 - `onupdate TEXT` after a `col`: the `ON UPDATE` rule of that column. `list NAME`: the lookup list of that column.
 - `fk cascade|restrict COLS TABLE COLS`: a foreign key of the table, its columns and the columns that it refers to, in the same
   order (README, "Foreign keys").
-- `index NAME TABLE COLS [unique] [pk]`: an index, its columns in the order of the key, separated by commas.
+- `index NAME TABLE COLS [unique] [pk] [file NAME]`: an index, its columns in the order of the key, separated by commas, and the
+  name of its file without `.idx` when that is not the name of the index (section 3.4).
+- `filenames anonymous` (after `transactions`, when there is one): the files that are made from now on get names of 8 digits
+  (section 3.4). Without the line they are named after the table and the index.
 - `lookup NAME value|position blank|noblank text|int|real [shared|ordinary]`: a lookup list (README, "Lookup lists"), and one line
   `item S D N VALUE` for each of its values in the order of their positions. The three numbers are the ids of the context of the
   value (all 0 for a value of every context), and the rest of the line, after one space, is the value as text with its spaces. A
@@ -154,6 +157,70 @@ the old files are removed after it, and a crash in between leaves a version-2 ca
 removed by the next write of the catalog). If the catalog cannot be written when the database is opened, the old files are kept and
 it is tried again at the next opening. A sunset from before version 2 stops at a catalog of version 2, as for every new kind of
 line (section 3.1), so a database that has been opened by the new program is not opened by the old one.
+
+### 3.4 File names and the form of the catalog
+
+A directory of files that are named after the tables, with a catalog that anyone can read, says what the database holds before a
+single file is opened. Two choices change that, for a database or for every database that is made, and each can be undone.
+
+**The names of the files.** A table file is `<table>.tbl` and an index file `<index>.idx` unless the catalog says otherwise: the `table`
+line has always been able to name the file (a renamed table keeps its file, section 7) and the `index` line now can too (`file NAME`).
+So the names of the files are the catalog's and not the tables'. A name is lowercase letters, digits, `_` and `.`, not starting with a
+dot and not `..` inside, at most 96 characters; that is what keeps it inside the directory of the database.
+
+- `ALTER TABLE t RENAME FILE TO 'name'` and `ALTER INDEX i RENAME FILE TO 'name'` give one file the name that a person chooses.
+  A name that another table (or index) uses, one that the table has already, and one that a file in the directory has (a file that
+  nothing uses and that is not to be written over) are refused. For an index, the name of the index itself means that the file
+  follows the name again.
+- `ALTER DATABASE d SET FILE NAMES ANONYMOUS` gives every file a name of 8 random digits (`48201937.tbl`) and makes the files that are
+  made later such names too: a new table, an index, the file that `ADD COLUMN` writes. An anonymous name is 8 digits because
+  nothing else is: a table and an index are named like an identifier, which does not start with a digit, so the name tells whether a
+  file has been made anonymous. The digits come from the random bytes of the system and are checked against every file name that
+  the database uses and every file in the directory. `SET FILE NAMES NAMED` goes back: the files of the tables are named after
+  the tables (`customer`, or `customer.1` if that is used), and the files of the indexes after the indexes.
+- A table is moved to its new file the way `ADD COLUMN` moves it (section 7): the rows are written to a new file and synced, the
+  catalog is replaced to point at it, and the old file is deleted. A stop at any moment leaves the table whole under one name or the
+  other, at worst with a file that nothing uses. The cost is writing the table once and holding its rows in memory twice for the
+  time (the memory limit is checked first). An index is a cache, so it only gets its name in the catalog, its old file is deleted,
+  and it is saved under the new name when the database is closed.
+- `SET FILE NAMES` goes through the tables one at a time, each safe by itself, and then the indexes with one write of the catalog. A
+  stop or a failure half way leaves a database that works with some files named one way and some the other; the same statement
+  goes on with the files that are left. It is refused while a transaction is open in the database or a session holds a lock in it,
+  and it waits while the database is being copied by `BACKUP` (`docs/backup.md`). It says how many files were given new names.
+
+**The form of the catalog.** `ALTER DATABASE d SET CATALOG FORMAT BINARY` writes `catalog` and `contexts` in a binary form, and `TEXT`
+writes them as text again. The binary form is the same lines in a container (`src/binfmt.h`):
+
+```
+0x89 'S' 'N' 'B'   a byte that no text file begins with, and the name of the form
+version            1 byte, 1
+flags              1 byte; bit 0: the text does not end with a newline
+length             4 bytes: the bytes of the lines
+check              4 bytes: CRC-32 of the lines
+the lines          for each line a code byte and then a length and the bytes of the rest of the line
+```
+
+The code is the place in a short list of the words that a line can start with (`table`, `col`, `index`, `lookup` ...) plus one, or 0 for
+a line that starts with another word and is held whole. A reader that has the lines as text parses them as it always has: a
+database does not know which form its files were in, except that it writes them in that form again. The check makes a file that is
+cut off or changed a file that does not open, with its name, and not a catalog that says something else. The list of words only
+grows, so an older file is read by every later version; a catalog that has a line that a program does not know is stopped at, as
+before (section 3.1).
+
+- A database is opened whatever the form of each of its two files is, so a copy of `catalog` as text into a database that has a binary
+  catalog works, and the next write puts it in the form of the database. The form is a fact about the files and not a line in them:
+  there is nothing in the catalog to say it.
+- It is not encryption. The names of the tables and columns, the defaults and the views are in it as text, and the index files
+  hold the values of their keys. It is for a directory that is not to be read by looking at it, and not for one that someone
+  who has the files must not read. For that the disk must be encrypted. A binary catalog is also no longer something to write by hand
+  (section 3): to copy a schema or edit it, `ALTER DATABASE ... SET CATALOG FORMAT TEXT` comes first.
+- A database is backed up and restored as its files are, so a backup of a database with anonymous names and a binary catalog is one
+  too, and `RESTORE` puts it back so (`docs/backup.md`).
+
+**Defaults for new databases.** The settings `anonymous-files` and `binary-catalog` of `server.conf` (`docs/remote.md`, section
+5.5; both yes or no, no by default) say how `CREATE DATABASE` makes a database, also from the demo. They are changed while the server
+runs (`SET SERVER`), take effect for the next database, and change nothing that exists. The shell reads the same file for the data
+directory that it opens.
 
 ## 4. The table file
 
@@ -281,6 +348,8 @@ replaced leaves the old database, and a crash after leaves the new one. Anything
   deleted. In memory the new rows and file are swapped in first and swapped back if the catalog cannot be written (`TableAlter` in
   `src/table.c`), so a failed change leaves the table as it was. The indexes name their columns by number, so they are renumbered at
   the swap, and are saved again when the database is closed.
+- **`RENAME FILE`, and `SET FILE NAMES`** for a table: the rows are written to a new file, then the catalog is replaced, then the old
+  file is deleted, as for a change of the columns, but the columns stay (section 3.4).
 - **Changes that touch only the catalog**: renaming a table (the file keeps its name, which is why a `table` line can name a file),
   renaming a column, an index or a list (the list, the values and the columns that use it are one write), creating, changing and
   dropping lists and views, `ADD PRIMARY KEY`, `DROP PRIMARY KEY`, `SET NOT NULL`, `DROP NOT NULL`, adding and dropping a foreign
@@ -343,6 +412,10 @@ each restart (section 12).
 | How an index file is trusted | by the size, live rows and dead records of the table file, and its own order | any change to the table makes it stale, so stale files are never used |
 | When index files are written | when the database is closed | nothing has to be written while statements run |
 | How files are replaced | a temporary file, synced, renamed over the old one | a reader or a crash finds a whole old or a whole new file |
+| What a file is called | what the catalog says: the name of the table or index, or another name that a person gives or that the system makes up (8 digits) | the name of a file is not the name of a table, so a directory need not say what it holds |
+| How a file gets another name | a table: written to the new file, then the catalog, then the old file deleted; an index: only the catalog (and a new file at close) | the same safe order as a change of the columns, so a stop leaves the table whole; an index can be built again |
+| How a catalog is hidden | the same lines in a container with a check, not encryption | a reader that parses lines needs no second parser, the check finds damage, and the binary form can be undone without loss; encryption is the disk's work |
+| Where the defaults for new databases live | two yes/no settings of `server.conf`, and the form of a database is in its own files | a setting says how a database starts and not what it is; the databases that exist are changed one at a time, by a statement |
 | Where lists and views are kept | in the catalog, not in files of their own | one file to copy and one write for a change that touches a list and a column, so a crash cannot leave them apart |
 | The commit point of a schema change | the replacing of the catalog | a crash leaves the old or the new database, and at most a file that nothing uses |
 | A statement that changes many rows | not one write; a crash may leave some changed | making it atomic needs a log of every change; a transaction has one when it is wanted |
@@ -355,7 +428,10 @@ each restart (section 12).
 - A write-ahead log or a page cache for single statements, and so a statement that changes many rows is not all or nothing after a
   crash (a transaction is).
 - Syncing the directory after a rename.
-- Encrypting the files, or checksums on records (a record that is whole but changed is not noticed).
+- Encrypting the files, or checksums on records (a record that is whole but changed is not noticed). The binary form of the catalog is
+  not encryption (section 3.4).
+- Giving the files another name without writing a table again (a hard link or a rename, which a crash can leave half done).
+- Names of files that are chosen for a whole database in another way than 8 digits.
 - Databases larger than memory, and tables that are read from the file when they are needed.
 - Compaction while the database is open, or by statement; it happens when a database is closed.
 - Saving an index file as the data changes.
@@ -367,6 +443,13 @@ each restart (section 12).
   that index files that do not match the table, or are from an older version, are ignored and rebuilt. `test_database_from_files`
   opens a database that has only its text files, with a catalog that leaves out the keys, and checks the notice about tables without
   files; `test_catalog_holds_lists_and_views` checks that lists and views are in the catalog, that a rename of a list is one write and that a database of the older layout is read and written as one catalog; `tests/test_contexts.c` checks rows, keys and indexes after restarts in contexts, including the old table file of version 1.
+- `tests/test_binfmt.c` checks that text goes into the binary form and back as it was (empty, no final newline, lines that only look
+  like a word, bytes that are not ASCII), that a file that is cut at any place or changed in any byte is refused, and files in both forms.
+  `tests/test_filenames.c` checks `RENAME FILE` for a table and an index (the names that are refused, that a rename of the table or the
+  index keeps the file, a restart), `SET FILE NAMES ANONYMOUS` and `NAMED` (the files that are on disk after a close, what is made later,
+  a restart, the file that a person named), `SET CATALOG FORMAT` with contexts, lists, views and the level of transactions, a catalog that
+  is damaged, a database that is not open, and what a database that is made gets from the settings, also the demo. `tests/test_backup.c`
+  backs up and restores such a database and `tests/test_queue.c` runs the queue of one; `tests/test_serve.c` changes the settings.
 - `tests/test_index.c` tests the index in memory and its file: random changes against a model, a bulk build and a save and load
   (`test_bulk_and_file`), duplicates, and the order of row ids.
 - `tests/test_transactions.c` has a process that dies right after its journal is written, and checks that opening finishes it.
