@@ -1,0 +1,490 @@
+# Archiving: old rows on disk, still part of the table
+
+This document looks at moving rows that are no longer used every day out of memory and onto disk, while they stay part of the
+table: what the archive is, how it is kept on disk, how it is read and what it may not do, how the keys and the foreign keys keep
+holding over it, how rows get there by themselves, and what it costs. What is built so far is the segment file, the statements `ARCHIVE`, `UNARCHIVE` and `PURGE ARCHIVE`, reading with
+`INCLUDING ARCHIVE` and `ONLY ARCHIVE` from a table, also in a join, the keys that hold over the archive, and the rule that runs by itself (as
+jobs of the queue, per table and per database, with a limit on what one run moves), and the compressing of the blocks and the lists.
+The files of a table are described in `docs/storage.md`, the queue that would run the archiving in `docs/queue.md`, the scans that
+would read it in `docs/parallel-scans.md`, and the files that it would add to a backup in `docs/backup.md`.
+
+## 1. Purpose and scope
+
+A database is held in memory while it is open: every row of every table and every index (`docs/storage.md`, section 1). That is
+the speed of Sunset, and it is the limit. On the server that holds the paper-trading data, `candles` has 3.24 million rows that
+take 1 518 MB, and its primary key index 520 MB more, and `v3_raw_captures` has 130 000 rows of about 15 KB, 1 957 MB, of a
+database that takes 4.3 GB. Most of those rows are old and are read rarely or never, and all of them are in memory.
+
+An archive is a place on disk for the rows that are old:
+
+- it takes **no memory** for the rows or their indexes, only a small directory of what each file holds;
+- it is **still part of the table**: a key that is in the archive is taken, a foreign key can refer to a row in it, and a
+  statement can read it when it says so;
+- it is **filled by a rule** that is set up once, per table or for a whole database, and run by the server itself;
+- it is **read-only**: archived rows are not changed, they are moved back or they are purged.
+
+This is not a way to run a database that is larger than memory in general. A table whose every row is used all the time has
+nothing to archive, and a table that is large and always read by key is another problem (section 11).
+
+## 2. The principle
+
+**The archive is a part of the table, and what makes a table valid holds over the live rows and the archived rows together.**
+Only reading is a choice: a statement sees the live rows unless it says `INCLUDING ARCHIVE`.
+
+That one sentence decides most of what follows. A primary key, a unique index and a foreign key mean the same whether a row has
+been archived or not, so archiving never makes a statement succeed that would have failed, and never fails one that would have
+worked. The price is that a statement that checks a key in a table that has an archive may have to look in the archive (section 6).
+
+## 3. The archive on disk
+
+### 3.1 Segments
+
+An archive is a number of **segment** files, written once and never changed. A segment holds:
+
+```
+header:   "SNAR"  u32 version  u32 number of columns  u64 rows  u64 lowest rowid  u64 highest rowid
+blocks:   about 64 KB each: rows in the packed form of src/rowpack.c, each with its rowid and its stamp (the context),
+          sorted by the order of the archive (the primary key unless the rule says another order); a block is compressed (see below)
+          when that makes it an eighth smaller or more
+footer:   for each block: its place, the number of rows, and the lowest and highest value of every column (the zone map)
+          for each index of the table (the primary key, the unique indexes, the columns of a foreign key, the others):
+          a sorted list of (stamp, key, rowid, block, slot), in the form of an index file (docs/storage.md, section 5),
+          a sparse list of its first key in every block of that list, and a Bloom filter of its keys
+```
+
+- **Compressing.** A block of rows, and each chunk of the list of an index, is compressed with a form of the LZ4 block that the
+  program has of its own (`src/lz.c`: repeated pieces become a distance and a length; no library, a few dozen lines each way). It is
+  compressed when that makes it an eighth smaller or more, and stored as it is otherwise; the footer has both lengths of every
+  block and chunk (when they are the same it is stored as it is), and the check (CRC-32) is of the bytes as stored, so a damaged
+  block is found out before it is decompressed. A damaged block that does decompress to a wrong length is refused as well. The
+  Bloom filter and the footer are not compressed. The segment has a version (2); a segment of version 1 (no compressed blocks) is
+  read as before.
+
+- **Why sorted lists for every index.** A primary key that is checked at each `INSERT`, a foreign key that is looked up when a
+  parent is deleted, and a unique index all need to find "is there a row with this key" without reading the segment (section 6).
+  An index of a segment is the same sorted entries that an index file has, so the code that reads and searches an index file
+  is the code that reads these.
+- **What is in memory** for a segment: its name, its row count, the lowest and highest rowid, the zone map of its blocks and the
+  first key of each block of each index list. A few kilobytes for a segment of millions of rows. The lists, the Bloom filters and
+  the blocks are read when they are needed and are kept by the file cache of the operating system, not by Sunset.
+- **A table keeps its order.** The rows keep their rowids and stamps, which are never reused, so an archived row has the same
+  identity as before.
+- **Names of the files.** Like every file of a database (`docs/storage.md`, section 3.4): named after the table, or 16 random
+  characters when the database has anonymous file names. `db_file_kind` learns a segment by its first four bytes.
+
+### 3.2 The directory of the archives
+
+The directory is in the catalog (text or binary, written the same way: a new file and one rename), as lines of the table after its
+foreign keys: `segment FILE [moving|restoring] [del FILE]` for each segment, and `rowidfloor N`, **the highest rowid** that the
+archive has ever held (section 6.5). A program from before archives stops at a line that it does not know instead of reading a
+table wrong (`docs/storage.md`, section 3.1). The rule of a table (section 7) will be a line of the catalog in the same way.
+
+- **`moving` and `restoring`** are the states of a segment while rows are on their way (section 7.3); a segment that is complete has
+  neither.
+- **`del FILE`** names the file of deleted row ids of the segment (section 3.4), which is made when the first row leaves it.
+- A segment whose rows have all left it (moved back or purged) is taken out of the catalog and its files are removed. A segment
+  file that no catalog names (a stop between writing it and naming it) is removed when the database is opened, and so is a file of
+  row ids that no catalog names, if its name is one that the archive gives (the file name of the table, ".a" and a number, or an
+  anonymous name). A file with any other name is left alone.
+- The rows and the bytes of a segment are not in the catalog: they are in the segment itself, which is opened with the database.
+
+### 3.3 Segments get merged
+
+A rule that runs every night makes one small segment a night. A table with a thousand segments has a thousand Bloom filters to
+look in. So **a merge** writes a few small segments, or a segment with many purged rows, as one new segment, and the old ones are
+deleted after the directory is replaced (the same order as `ADD COLUMN`, `docs/storage.md`, section 7). The segments are never
+changed, so a merge is the only way that the bytes of the archive are written again.
+
+```sql
+MERGE ARCHIVE orders;
+```
+
+- **By hand** (the administrator): the smallest segments of the table are read, one after another, as long as together they are
+  not more than 256 MiB (the rows are held in memory while the new segment is written, and `memory-limit` does not see them), and
+  are written as one segment, sorted again, with the rows that were purged or moved back left out. The answer is `MERGE n`, the
+  number of segments that are not there any more. A single segment is written again only when a quarter of its rows or more are
+  gone. A segment that a move is in the middle of is left alone. `MERGE ARCHIVE` is refused in a transaction, and waits while a
+  backup runs.
+- **By itself:** at the end of a run of a rule (section 7.2), when the table has more segments than the setting `archive-segments`
+  (24 unless changed; 0 for never; a flag, a line of `server.conf` and `SET SERVER` change it). It is part of the run, not a job of
+  its own, so that it needs no more than the rule, and a merge that cannot be done is tried again at the next run.
+- **The order of writing:** the new segment is written and synced under a new name; then one catalog is written that names the new
+  segment and not the old ones, which is the moment that the merge is done (a read sees the rows in the one or the other, never in
+  both: the engine runs the statement alone); then the old files and their files of deleted row ids are removed. A stop in
+  between leaves the old segment files, that no catalog names, and they are removed when the database is opened, with a file of
+  deleted row ids that no catalog names.
+
+### 3.4 Deleted rows
+
+A segment cannot be changed, so a row that is purged (section 5.3), or moved back, is written in a small file of deleted rowids
+beside the segment (8 bytes for each, added to and synced), which is read when the segment is opened. A scan and a lookup skip those
+rows. A merge leaves them out. The file is named in the catalog before the first id is written, so a stop never leaves one that
+nothing names.
+
+## 4. Reading
+
+### 4.1 `INCLUDING ARCHIVE` and `ONLY ARCHIVE`
+
+```sql
+SELECT * FROM orders WHERE id = 42;                          -- the live rows only, as now
+SELECT * FROM orders INCLUDING ARCHIVE WHERE id = 42;        -- the live rows and the archived rows
+SELECT * FROM orders ONLY ARCHIVE WHERE created < '2024-02-01';
+SELECT o.id, c.name FROM orders INCLUDING ARCHIVE o INNER JOIN customer c ON c.id = o.customer_id;
+```
+
+- **The modifier belongs to a table in `FROM`,** after its name and before its alias, so a join can read the archive of one table
+  and not of the other, and a subquery or a `WITH` says what it wants. A table that has no archive accepts it and gives the same
+  rows.
+- **A plain `SELECT` never reads the archive.** That was decided: a statement written without the words costs what it always
+  cost, and a `SELECT *` does not start to read tens of gigabytes the day a rule is set up.
+- **A view** is the text of a `SELECT` and says what it says; a view that is to include the archive has the words in its text.
+  A writable view does not change archived rows (section 5).
+
+### 4.2 How the archive is read
+
+The archive is a source of rows that the statement reads beside the live rows, with the same planner and the same operators:
+
+- **Blocks that cannot match are not read.** The condition of the statement is tested against the zone map of each block (the
+  lowest and highest of every column), so `created < '2024-02-01'` reads the blocks of that time, and a condition on a key reads
+  one block of one segment through the sparse list and the Bloom filter. A DATE that is compared with the text of a date is cut
+  as the period that the text says (`created >= '2024-02'` is every moment from the first of February), a little wider than the
+  comparison where the period is not exact, which only keeps a block that may have no row. A condition on a column that does not
+  follow the order of the archive can read every block.
+- **A row that the condition leaves out is not kept.** A block is read, each row is tested with the condition of the statement
+  (the part that is of that table, in a join), and only the rows that meet it are copied into the table in memory that the rest
+  of the statement runs over. So a `SELECT` that finds a few rows in an archive of a hundred million holds a few.
+- **A statement that groups is fed a chunk at a time.** A `SELECT` of one table that has an aggregate, `GROUP BY`, `HAVING`,
+  `DISTINCT`, or only `COUNT(*)`, and `INCLUDING` or `ONLY ARCHIVE`, puts the live rows that meet the condition and then the archived
+  rows that meet it in a table of 16 384 rows (`SCAN_CHUNK_ROWS`), groups that, merges its groups into the groups so far (the
+  merge of the read threads, `docs/grouping.md`, section 3.1) and drops the table. What is held is a chunk and the groups, so
+  `COUNT(*)`, `SUM` and `GROUP BY` over an archive that is bigger than the memory work. The answer, the order of the groups and
+  the sums of REAL numbers are those of the same statement over all the rows in memory, as the chunks are the same. The groups
+  are held as before (`max-rows` and `memory-limit` apply to them).
+- **`COUNT(*)` with no condition is read from the footers.** When every aggregate is `COUNT(*)`, there is no `WHERE` and no `GROUP BY`,
+  and the statement sees every row whatever its context (no context is set, or the table is in memory), a segment that has lost no
+  row adds the number of rows in its footer to the count, and no block is read. A segment that has lost a row (`PURGE`, `UNARCHIVE`)
+  is read, since the footer does not say which rows of a block are gone.
+- **A `LIMIT` with no order stops the reading.** A `SELECT` of one table with a `LIMIT` (and an `OFFSET`), and no `ORDER BY`,
+  `DISTINCT` or grouping, takes any rows, so the archive is read only until the live rows and the archived ones that meet the
+  condition number the offset and the limit (first the live rows, then the segments in their order). `SELECT * ... ONLY ARCHIVE
+  LIMIT 10` over a million rows takes 134 us. With no `LIMIT`, or one above `max-rows`, the archive is read until there is one row
+  more than `max-rows` allows (after the offset): the answer is then refused as it is for the live rows ("use LIMIT to ask for
+  fewer"), and the archive was not copied into memory to find that out. With an `ORDER BY` every row has to be seen.
+- **An `ORDER BY` of columns with a `LIMIT` keeps the best rows.** A `SELECT` of one table with an `ORDER BY` of plain columns, a
+  `LIMIT` (offset and limit together at most 10 000) and no `DISTINCT` or grouping holds only the best offset-plus-limit rows of
+  what it has read: when the table in memory has twice that and 4 096 more, it is cut down to the best of them, in the order in
+  which they were read, so the sort of the statement (stable) leaves what it would have left had it had every row. Once there are
+  that many, a row that is not before the worst of them is not copied. When the first column of the `ORDER BY` is `NOT NULL` and the
+  statement has no `WHERE`, the zone maps also say which blocks can hold the best rows: the blocks are taken best first (by their
+  lowest value for `DESC`, their highest for ascending) until their rows number the offset and the limit, and that block's bound is
+  a value that a row after it cannot be among the first rows for. A block with only such rows is not read (a segment that has lost
+  a row is left out of the count, as its blocks hold rows that are not there). `ORDER BY id DESC LIMIT 10` and `ORDER BY id LIMIT
+  10` over a million rows take 0.5 ms and 0.6 ms (250 ms and 520 ms when the column is nullable or there is a `WHERE`: every block
+  is read). A column whose values do not follow the order of the rows has blocks that all overlap, and then every block is read.
+  An expression in the `ORDER BY` reads and holds all.
+- **A scan that is not grouped keeps its rows:** a statement that selects the rows themselves (with no `LIMIT`, or with an `ORDER BY` that is not of plain columns), or
+  that joins, holds the rows that meet its condition, and a statement that keeps many of them is refused by `memory-limit`.
+- **What has to be held is limited as now:** `max-rows`, `max-answer`, `statement-timeout` and `memory-limit` apply to what a
+  statement collects: the rows that are kept count for `memory-limit` (checked as they are copied, so a statement that would go
+  over stops early), and a statement that runs too long is stopped.
+- **In a join** a table that has the modifier is read as a view is (docs/joins.md): into a table in memory, of its live rows (unless
+  `ONLY`) and the archived rows of the blocks that the part of the `WHERE` that is of that table does not exclude; the other
+  tables of the join are read as they are. The table in memory has no index, so the `ON` of that table is joined by a hash. A
+  part of the `WHERE` of a table that is on the outer side of a join is not of the table (it is tested after the join), and then
+  every block of its archive is read. A subquery or a `WITH` that has the modifier is read in the same way as a `SELECT` of its own.
+- **The answer is the same** whatever is archived: a row that is archived and read by `INCLUDING ARCHIVE` is the row that it was,
+  with the context that it had, seen by the same contexts (section 6.4).
+- **`EXPLAIN` says** how many segments and blocks were not read because of the zone maps and the Bloom filters.
+
+### 4.3 What a read costs
+
+Reading a row of the archive by its key is one read of a block (about 64 KB) from the file, usually from the cache of the
+operating system, and the decompressing of that block. It is much slower than a lookup in memory (a few microseconds) and is not
+measured; a scan of the archive reads at the speed of the file system. This is why a statement has to ask for it.
+
+## 5. Writing
+
+### 5.1 Archived rows are read-only
+
+`UPDATE` and `DELETE` do not see archived rows at all: they change the live rows that match, as they always did, and a statement
+that would match only archived rows changes none (`DELETE 0`). To change one, `UNARCHIVE` it, or `PURGE` it. A writable view
+(`docs/writable-views.md`) is the same. What does reach the archive is the key checks: a new row, or a changed key, that would be
+the key of an archived row is refused (section 6.1).
+
+Why: a segment that is never changed is what makes the archive simple. It is copied by a backup as it is, it can be encrypted
+once, it can be compressed, a crash cannot leave it half written, and a read thread can read it without a lock.
+
+### 5.2 `UNARCHIVE`
+
+```sql
+UNARCHIVE orders WHERE id = 7;
+```
+
+moves the rows that match, from the archive into memory, with their rowids and stamps. It is a statement that changes data: it is
+checked as an `INSERT` of those rows (the memory limit above all), and the rows are written to the table file before they are
+written off in the archive (section 7.3). A row that is moved back **stays live**: the rule does not take it again (section 7.2), and only an `ARCHIVE` statement written by a person does.
+
+### 5.3 `PURGE`
+
+```sql
+PURGE ARCHIVE orders WHERE created < NOW - 3650;
+```
+
+removes archived rows for good: the way that old data goes at the end of its life (a time that the law or the company has set).
+It is the only way that a row leaves the archive other than `UNARCHIVE`, and it follows section 6 for the keys that point at the
+rows. It may be run by whoever may delete from the table, as `ARCHIVE` is (section 7.1), and not only by an administrator: it is a
+delete, and the rights of a delete are the rights of this. A purged row is written in the file of deleted rowids of its segment (section 3.4).
+
+### 5.4 `INSERT`
+
+A new row is a live row. Before it is written, the keys of the table are checked in the live rows and in the archive (section 6.1).
+
+## 6. What keeps holding over the archive
+
+### 6.1 The primary key and unique indexes
+
+`INSERT` and `UPDATE` check that a key is free in the live rows, and in the archive when the table has one: the Bloom filter of
+each segment says at once that a key is certainly not there, which is the answer for nearly every new row, and only when it says
+that the key may be there is one block of the key list read. The cost of a table with an archive is that check at each
+insert, a few memory reads for each segment. A table that has no archive pays nothing.
+
+### 6.2 A foreign key from a live row to an archived row
+
+An archived parent is a parent. A new child row, or an `UPDATE` that sets the key, finds its parent in the live rows or through the
+index of the archive. A live row may refer to an archived row.
+
+### 6.3 A foreign key to a row that has archived children
+
+Deleting a parent, or changing its key, has to know whether the archive of the child table has rows that refer to it. The child
+table's archive has an index on the columns of every foreign key of the table, which the segments keep (section 3.1), so this is
+the same lookup as for live children, in the live rows and then in the archive:
+
+- **A parent that has archived children cannot be deleted or given another key,** whether the key says `CASCADE` or `RESTRICT`: a
+  foreign key does not cascade into an archive, because archived rows are read-only and may themselves be the parents of other
+  rows. The error names the archive of the child, and the way out is `PURGE ARCHIVE` of those rows (or `UNARCHIVE`, and then the
+  cascade is the one of live rows). A parent that is moved to another context is refused in the same way.
+- **An archived row that live rows refer to cannot be purged,** and neither can one that other archived rows refer to: `PURGE
+  ARCHIVE` is a delete and is refused where a delete would be, with no cascade (a table that refers to itself needs its rows
+  purged child before parent, in separate statements).
+- **Archiving a parent or a child is no problem:** the live rows still find an archived parent (section 6.2), and nothing is
+  checked when a row moves to the archive, since it is still in the table.
+
+So a table that is the target of a foreign key, and a table that has foreign keys, can be archived like any other: there is no
+table that cannot.
+
+### 6.4 Contexts
+
+Every archived row keeps its stamp, and the lists of keys of a segment are sorted by context first, as an index is
+(`docs/storage.md`, section 5), so a reader sees only the rows of its contexts, and a key is checked inside the context that the
+statement is in, as for live rows. A shared table (`docs/contexts.md`) archives with its shared rows. A lookup list that a column
+uses is a table of its own and is archived with its own rule.
+
+### 6.5 Counters and row ids
+
+A row id is never reused, and `next_rowid` is found when a table is opened as the highest id in the table file (`docs/storage.md`,
+section 4). If the highest rows were archived, the highest id in the file is lower than one that was used. So the directory
+of the archives holds the highest rowid that the archive has held and the open takes the higher of the two. The same is true of the
+numbers of a column made by `DEFAULT IDENTITY` or `SEQUENCE`: the first number after a start is the highest the column
+has (`src/table.h`, `Counter`), and the highest value of such a column in the archive is known from the zone maps and is kept in
+the directory.
+
+## 7. How rows get there
+
+### 7.1 `ARCHIVE`
+
+```sql
+ARCHIVE orders WHERE created < '2025-01-01';
+```
+
+moves the rows that match, once, from the context of the statement and below it, as a `DELETE` would find them; a token that may
+change rows may do it, and a token that is read-only may not. It writes the segment, and removes the rows from memory and from the
+table file (section 7.3). The segment has the sorted key lists of every index that the table has at that moment; an index made
+later has no list in the old segments, and a search on it reads their blocks (the zone maps leave out what they can).
+
+A table that has an archive cannot have a column added, dropped or moved, a foreign key added or a unique index made, as that
+would make the old segments wrong: `UNARCHIVE` the rows first (a segment with no row left is gone). A plain index can be made.
+
+### 7.2 A rule, per table and per database
+
+```sql
+ALTER TABLE orders SET ARCHIVE WHERE created < NOW - 365 EVERY DAY AT 03:00;
+ALTER TABLE orders SET ARCHIVE OFF;
+ALTER DATABASE shop SET ARCHIVE AFTER 365 DAYS;               -- by the column created
+ALTER DATABASE shop SET ARCHIVE AFTER 365 DAYS BY booked;    -- by another column
+ALTER DATABASE shop SET ARCHIVE OFF;
+```
+
+A rule is a job of the queue (`docs/queue.md`), so it needs a queue in the database (`INIT QUEUE`) and a server with `queue = on`,
+and it is run with the rights and in the context of the administrator who set it. `ARCHIVE orders WHERE ... BY QUEUE schedule NAMED
+name` is the same thing written by hand (and `PURGE ARCHIVE ... BY QUEUE` is the end of life of the rows). The statements above are
+for the administrator, and each keeps the job in step with the rule:
+
+- **Per table:** the condition is worked out again at each run (`NOW` is the time of the run), and the schedule is written as
+  the queue writes it (`docs/queue.md`, section 2.2); without one it is `DAILY AT 03:00`. The job is called `archive_<table>`,
+  is shown by `SHOW QUEUE`, and is replaced when the rule is set again and cancelled by `SET ARCHIVE OFF`. The condition is
+  checked against the table when the rule is set.
+- **Per database:** a rule for every table that has the column (a date) and no rule of its own. A table without the column is
+  not archived by it; it is archived by giving the table a rule of its own. It is one job, `archive_database`,
+  of the statement `ARCHIVE DATABASE AFTER n DAYS [BY column]` (the column is `created` unless one is named), which looks at the tables when it runs: a table that is made later and
+  has the column is in it, and a table that has a rule of its own (a job `archive_<table>`) is left to it. It is a default and not
+  a copy. The rule is set for the database in use.
+- **`SET ARCHIVE OFF` for a table** also leaves the table out of the rule of the database: the table has a line `noarchive` in
+  the catalog until it has a rule of its own again.
+- **A row that was moved back** by `UNARCHIVE` stays live: the rule leaves it, however old it is. The table has a file of the row
+  ids that were moved back (named by a `keep` line of the catalog, 8 bytes for each, added to and synced), and a statement that is
+  run by the queue skips those rows. The note is written before the rows are moved back (section 7.3), so a stop leaves at worst a
+  note for a row that is still archived, which does no harm. A row that is archived by an `ARCHIVE` statement that a person writes
+  is taken whether it has a note or not. When the database is opened the notes of rows that are not live any more (deleted, or
+  archived again) are forgotten. A note per row is what a table that has a million rows moved back pays; ranges of row ids would
+  be the answer if that is ever seen.
+- **One run is limited** by the setting `archive-batch` (a number of rows, 1 000 000 unless changed, 0 for no limit; a flag, a line of
+  `server.conf`, and `SET SERVER` change it): a rule that has not run for a year moves the first rows that have become old, and the
+  next run takes the rest. A run is a statement of the engine thread that the other clients wait for, and this is what keeps it short.
+  The limit is for each table (`ARCHIVE DATABASE` takes up to that many from each) and is for a run of the queue only: an `ARCHIVE`
+  that a person writes moves all that its `WHERE` finds.
+- **The run is a statement of the engine thread** like a `BACKUP`, and a transaction of a session that has a lock on one of the
+  rows makes the run wait and try again, as for any job.
+
+### 7.3 Order of writing, and a crash
+
+1. The rows to move are found, and the segment is written to a new file and synced.
+2. The catalog is written with the segment in it and the state `moving`, in one atomic replace. **This is the moment that makes the
+   rows archived.**
+3. The rows are deleted from the live table and the table file is synced.
+4. The catalog is written again with the state of the segment complete.
+
+A stop before step 2 leaves rows that are all live and a segment file that no catalog names, which the next open removes. A stop
+after step 2 and before the end of step 3 leaves rows that are in both: the open finds a segment that says `moving`, takes the live
+rows that it holds out of the table, and writes the catalog again, so the end of a move is always reached by going forward.
+`UNARCHIVE` is the same turned around: the segment is marked `restoring` first, the rows are written to the table file and synced,
+then their ids are written in the file of deleted row ids of the segment, and last the state is complete again. A stop before the
+ids are written leaves the rows in both places and the open, finding `restoring`, writes the ids: the live row wins.
+
+`ARCHIVE`, `UNARCHIVE` and `PURGE ARCHIVE` are refused inside a transaction, and `UNARCHIVE` and `PURGE ARCHIVE` wait while the
+database is being backed up (a segment that has no row left is removed). A `PURGE ARCHIVE` is one write of ids for each segment
+that it takes rows from, which is the moment that each row is gone.
+
+## 8. Around it
+
+- **Backup.** A segment is a file that is never changed, so a backup copies it as it is, and a restore puts it back. The
+  directory of the archives is copied with the catalog. A backup of a table with an archive is the table and the archive; a
+  database that has a large archive is backed up faster than its size says, as a segment that was copied before and has the same
+  size and the same name need not be copied again (not done by `BACKUP` now, and not part of this).
+- **Encryption** (`docs/encryption.md`). A segment is written once, so each block is sealed with its own nonce at the time it is
+  written, and no nonce can be used twice. The compressing happens before sealing.
+- **Memory.** `SHOW MEMORY` counts the directory of an archive (the zone maps, the first key of each chunk of a key list, and the
+  row ids taken out) as a part of its table, and nothing else of it; `memory-limit` counts the same. `SHOW STORAGE` counts the
+  bytes of the segments in its own columns (`archive_mb`, `archive_blk`), apart from the tables. `memory-limit` does not see an
+  archived row, and `INCLUDING ARCHIVE` counts what a statement collects.
+- **`SHOW ARCHIVE [table]`** gives each segment: rows, rows purged, blocks, bytes on disk, the lowest and highest rowid, its
+  state and `raw_bytes`, what its blocks of rows would take if none were compressed. `SHOW TABLE t -i` says how many rows the archive of a table holds, in how many segments and how many bytes, and the rule
+  is the job `archive_<table>` (or `archive_database`) of `SHOW QUEUES`.
+- **Transactions.** A transaction reads the live rows as it does now, and the archive as committed (it is never changed by
+  another session while it is read, apart from a merge, which does not change what a reader sees). `ARCHIVE`, `UNARCHIVE`
+  and `PURGE` are refused inside a transaction.
+- **Locks.** An archived row cannot be locked or edited, so a session that has a lock on a row blocks that row from being
+  archived, which is why a run leaves it (section 7.2).
+
+## 9. What it costs
+
+Nothing here is measured on the real data. What has been measured, on a table that is made for it (`make bench-archive`,
+`bench/bench_archive.c`: a key, a pair, a time, five prices and a text; two million rows, the older million archived in eight runs;
+one thread, no server, one machine with 16 cores and a file cache that holds it all):
+
+| What | Time |
+| --- | --- |
+| `ARCHIVE` of a million rows (in eight runs) | 1.9 s, about 520 000 rows a second |
+| a key in the archive (`INCLUDING ARCHIVE WHERE id = x`) | 135 us (4 us for a live row) |
+| a key that is in no segment (`ONLY ARCHIVE`, the Bloom filters) | 14 us |
+| `INSERT` of a row, keys checked over eight segments | 28 us |
+| `COUNT(*) ONLY ARCHIVE` of a million rows | 21 us (540 ms before the count was read from the footers) |
+| `SUM`, and `GROUP BY` of a pair, over the million | 860 ms and 960 ms |
+| a condition on a column that the zone maps cut (a week of dates) | 1.5 ms |
+| a condition that no zone map helps (a text), where one in five matches | 330 ms |
+| `MERGE ARCHIVE` of eight segments, a million rows | 1.5 s |
+| the archive on disk, a million rows | 66.6 MiB, 70 bytes a row, 2.1 times smaller than the rows |
+| memory, two million rows | 477 MiB; 279 MiB with the older million archived |
+
+What the numbers say: a lookup in the archive is thirty times that of a live row and still well under a millisecond; the cost of a
+scan is the copying of the rows that pass the condition into the batch (a condition that finds nothing takes 49 ms over the million,
+one that finds a fifth takes 330 ms), not the reading and the decompressing of the blocks. A `COUNT(*)` with no condition is read from
+the footers (21 us); with a condition every row that is tested is read. A scan is one thread; the read threads of the live rows
+(`docs/parallel-readers.md`) do not divide an archive.
+
+- **How well rows compress with the form that is built.** The blocks of a table of 6 000 rows of five columns that repeat (a pair,
+  a date, a price, a text of 50 values) are 6 times smaller (65 KB to 10 KB); the whole file, with its lists for the primary key and
+  its Bloom filter, is 2.7 times smaller than the rows. The lists are most of what is left: an entry of a list is about 36 bytes,
+  and keys that go up one by one compress less than rows do. Real rows have to be measured.
+- **How well rows compress with other forms.** A table of 130 MB (a million rows of seven columns, texts that repeat) made 15.8 MB with `gzip -1` and
+  7.5 MB with `zstd -3`, 8 to 17 times smaller. That is the best case, since the rows repeat; real rows, and above all text such
+  as `v3_raw_captures`, will give less, and it has to be measured on them before a size is promised. The program has no library for
+  it, which is why the form built is the simple and fast one; a form that packs tighter (an entropy coder after the matches) is a
+  change of the block form only, and has not been tried.
+- **What memory it takes back.** Every row that is archived frees the packed row and its index entries. For the large table above
+  that is 468 bytes a row in memory against about 110 on disk (before compressing).
+
+What is not measured: a lookup that has to read the file (the file cache held it all), the cost of the Bloom filters at each `INSERT`
+for many more than eight segments, a scan of a hundred million archived rows, and any of it on the real tables.
+
+## 10. Decisions
+
+| Question | Decision | Why |
+|---|---|---|
+| Does a plain `SELECT` read the archive? | No: `INCLUDING ARCHIVE` has to be written | A statement costs what it always cost, and nothing changes the day that a rule is set up. |
+| May archived rows be changed? | No: they are read-only; they are moved back (`UNARCHIVE`) or purged (`PURGE`) | Segments that are never changed are the simplicity of everything else (section 5.1). |
+| Can a table that a foreign key points at, or that has foreign keys, be archived? | Yes: every table can | A table that cannot be archived is a table that cannot be made smaller; the keys are checked over the live rows and the archive together (section 6). |
+| Is it made for some tables (the large ones of one server)? | No: for any table, with a rule that is set up for it | The same mechanism has to fit a table of a hundred rows and one of a hundred million. |
+| What does `UNARCHIVE` do to the rule? | A row that is moved back stays live; the rule does not take it again | A person who fetched a row wants it there; only a statement written by a person archives it again (section 7.2). |
+| What is the word for removing archived rows, and who may? | `PURGE ARCHIVE table WHERE ...`, by whoever may delete from the table | It is a delete of rows that the table still owns, with the rights of a delete (section 5.3). |
+| What is checked when a row is added or a parent deleted? | The live rows and the archive | The principle of section 2. |
+| Does a foreign key cascade into an archive? | No: a parent with archived children cannot be deleted or changed | Archived rows are read-only, and an archived child may be a parent too; `PURGE ARCHIVE` first (section 6.3). |
+| May a table that has an archive change its columns? | No, until the archive is empty | The segments hold rows of the old shape (section 7.1). |
+| Where are the indexes of the archive? | In the segments, as sorted lists, with Bloom filters | A key is found without reading the rows, and the memory stays at a directory. |
+| How does it run by itself? | As a job of the queue, made when the rule is set | It uses what runs work at a time, who it runs as and how a failed run is shown. |
+
+## 11. Not included
+
+- **Rows on disk for a table that is used all the time.** A table that is large and read by key, with no part of it that is old,
+  needs its rows read from the file when they are used (the plan beyond memory, step 5). That is another mechanism, which
+  changes how every row is read, and it is not what this is.
+- **Indexes in memory over the archive.** The archive has its sorted lists on disk. A search in the archive on a column that is
+  not a key and does not follow the order of the archive reads every block that the zone map does not exclude.
+- **Changing archived rows,** and a transaction that archives or purges (section 8).
+- **A rule that starts when memory runs out.** `memory-limit` refuses a statement now, and could instead archive the oldest rows of
+  the tables that have a rule. It is a change in how the server behaves under load and is left until the rule itself has been used.
+- **Exporting the archive as ordinary files** (CSV) for storage outside Sunset, and **summaries that stay live** while the details
+  are archived: a job can already make those with `INSERT ... SELECT ... GROUP BY`.
+- **Reading an archive of another database,** and an archive on another disk: a path for the segments of a table is a setting
+  that a later version can add without changing anything above.
+- **Archiving without a queue.** A rule needs `queue = on`; `ARCHIVE` by hand does not.
+
+## 12. Open questions
+
+1. **A rule per database** (section 7.2) is by a column name. Is that how a database of many tables should be set up, or should it be
+   a list of tables?
+2. **The size of what a run moves, and the right time for a merge.** Both are settings (`archive-batch`, `archive-segments`) with defaults
+   (1 000 000 rows, 24 segments) that have not been measured on a table of real size.
+3. **Windows.** The reads of the archive are reads at a position of a file; the platform layer would need them for both systems.
+
+## 13. How it would be tested
+
+- A segment written and read back: every type, a text longer than a block, a null, the stamps of rows of several contexts,
+  with and without compression.
+- The zone maps and the Bloom filters: a condition that excludes every block reads none (counted), and a key that is in the archive
+  is always found (no false negatives, checked on a large set).
+- The same answers: the rows of `INCLUDING ARCHIVE` after `ARCHIVE` are those of the table before it, in the same order, for a
+  scan, a key, a join, a `GROUP BY`, a sort with `LIMIT` and a subquery, and the live part alone is what a plain `SELECT` gives.
+- The principle of section 2, mutation-checked: a primary key, a unique index and a foreign key (restrict and cascade, a live
+  parent with archived children, an archived parent with live children) refuse and allow exactly as before the rows were
+  archived.
+- Row ids and counters: archive the highest rows, close and open, and a new row gets a new id and a new number.
+- Contexts: rows of several contexts, archived and read by a token that sees some of them.
+- Crash: stops at every step of section 7.3 (the hook of the journal tests), for `ARCHIVE`, `UNARCHIVE`, `PURGE` and a merge, and
+  opened again with every row in one place only.
+- The rule: a job that runs, that is cut off by a crash, that moves a limited number of rows, and a table left out of the rule of a
+  database; a row that was moved back that the rule leaves, and that an `ARCHIVE` statement takes; a note that is left by a stop in
+  the middle of `UNARCHIVE` and is removed at the next open.
+- `BACKUP` of a running server that archives, and `RESTORE`.
+- `memory-limit` and the limits of an answer on a statement that reads the archive.
+- The measurements of section 9 on the table of a million rows, and on a copy of the data of the real tables, before any size or
+  time is written in the README.

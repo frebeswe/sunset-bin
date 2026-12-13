@@ -60,7 +60,7 @@ The format of the files is little endian throughout. A database can hold as much
   (a Windows program on `\\wsl$\...`): the lock is not reliable between the two.
 - **`SHOW STORAGE` tells what the files take.** For the selected database, or for each database of the directory (open or not)
   when none is selected, it adds up the sizes of the files: `total_mb` is every file in the directory of the database, and
-  `tables_mb` (`.tbl`), `catalog_b`, `contexts_b` (bytes) and `indexes_mb` (`.idx`) are the parts, with the whole blocks that the
+  `tables_mb` (`.tbl`), `catalog_b`, `contexts_b` (bytes), `indexes_mb` (`.idx`) and `archive_mb` (the segments of the archives) are the parts, with the whole blocks that the
   file system has given each (`_blk`, of `block_size` bytes). The index files are written when the database is closed
   (section 5), so for an open database the indexes are what the last closing left. `SHOW MEMORY` is the RAM, and this is the disk.
 - **All the files that are replaced are replaced the same way** (section 6.2).

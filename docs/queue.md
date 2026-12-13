@@ -45,6 +45,10 @@ The answer to the statement is `QUEUED 7` and the time of the first run. A job t
 does not use a number: the numbers are those of the rows that stay. A job has an **id**, and a **name** if `NAMED` gave one
 (`NAMED purge_forecasts`: a name of the kind of a table name, unique in the queue).
 
+`ARCHIVE` and `PURGE ARCHIVE` can be queued as well (`docs/archiving.md`, section 7.2), and are the rule that moves old rows out of
+memory by itself: `ARCHIVE orders WHERE created < NOW - 365 BY QUEUE DAILY AT 03:00 NAMED archive_orders`. A job that has one of
+them is run outside a transaction, as they are not part of one.
+
 `BACKUP` can be queued as well, to be made on a schedule (`docs/backup.md`, section 6). It differs from the other jobs: the
 others do not wait for it, `queue-max-run` does not limit it, and it is not run in a transaction.
 

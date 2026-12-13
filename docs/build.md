@@ -52,7 +52,7 @@ runs the tests that start a server again: with two I/O threads, with two reader 
 | `make client-test` | the Python client of `clients/` against a real server: statements and parameters, transactions, locks, the session that runs out, a server that is restarted, TLS (`docs/clients.md`, section 9) |
 | `make client-bench` | what it costs to read 1 000 000 rows into NumPy arrays: rows as JSON, columns as bytes and SQLite (`docs/clients.md`, section 6; needs numpy) |
 | `make browser-test` | Sunset Studio in headless Firefox (`docs/studio.md`, section 9) |
-| `make bench`, `bench-threads`, `bench-contexts`, `bench-scale`, `bench-scan`, `bench-change` | speed (release build): the server with ten clients, a TLS handshake and a hand-over between threads, 1 000 contexts, a table that grows, the division of a scan, and the search of an `UPDATE` and a `DELETE` |
+| `make bench`, `bench-threads`, `bench-contexts`, `bench-scale`, `bench-scan`, `bench-change`, `bench-archive` | speed (release build): the server with ten clients, a TLS handshake and a hand-over between threads, 1 000 contexts, a table that grows, the division of a scan, the search of an `UPDATE` and a `DELETE`, and what an archive costs |
 | `make test-windows` | the read threads on Windows, through PowerShell (section 3) |
 
 The measurements in the other documents are made with these targets, and say which.

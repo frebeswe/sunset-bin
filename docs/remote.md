@@ -549,8 +549,8 @@ memory-limit = 4096     # the rows and indexes may take 4 GiB; a statement that 
   databases, and their total (no process rows). The limit is held against all the open databases, whatever is shown.
 - **`SHOW STORAGE`** is the other side, the disk: a row for the selected database, or for each database of the data directory
   (open or not) when none is selected, with `block_size` (the file system's, in bytes), `total_mb`, `tables_mb`, `catalog_b`,
-  `contexts_b` and `indexes_mb`, and the blocks of each (`total_blk`, `tables_blk`, `catalog_blk`, `contexts_blk`,
-  `indexes_blk`). It adds up the files (`.tbl`, `catalog`, `contexts`, `.idx`); `total` is every file in the directory, so a
+  `contexts_b`, `indexes_mb` and `archive_mb`, and the blocks of each (`total_blk`, `tables_blk`, `catalog_blk`, `contexts_blk`,
+  `indexes_blk`, `archive_blk`). It adds up the files (`.tbl`, `catalog`, `contexts`, `.idx`, the segments of the archives); `total` is every file in the directory, so a
   journal that a crash left is in it and in none of the parts. Blocks are what the file system has given the files (whole
   blocks; on Windows the size rounded up to 4096). Only the administrator may run it (as `SHOW MEMORY`). The index files are
   written when a database is closed, so for an open database the indexes are what the last closing wrote. The `table`
