@@ -330,6 +330,14 @@ for the administrator, and each keeps the job in step with the rule:
   a copy. The rule is set for the database in use.
 - **`SET ARCHIVE OFF` for a table** also leaves the table out of the rule of the database: the table has a line `noarchive` in
   the catalog until it has a rule of its own again.
+- **A table that is small is left alone.** A rule, one of a table or that of the database, moves nothing from a table whose rows
+  and indexes in memory are smaller than the minimum size of the database: 50 MB unless it is set, and
+  `ALTER DATABASE shop SET ARCHIVE MIN SIZE 200 MB` sets it (0 for no minimum; the administrator; `SHOW INFO` tells it). A small
+  table costs little memory, and a segment of it costs a file, a directory and a Bloom filter to look in, so the archive is not
+  worth it until the table is large. The size is looked at each time a rule runs, so a table that grows past it is taken from then
+  on. `ARCHIVE DATABASE AFTER n DAYS`, written by hand or run by the queue, keeps to the minimum too; an `ARCHIVE table WHERE ...`
+  that a person writes ignores it, as it does `archive-batch`. The minimum is a line `archivemin N` of the catalog, written only
+  when it has been set.
 - **A row that was moved back** by `UNARCHIVE` stays live: the rule leaves it, however old it is. The table has a file of the row
   ids that were moved back (named by a `keep` line of the catalog, 8 bytes for each, added to and synced), and a statement that is
   run by the queue skips those rows. The note is written before the rows are moved back (section 7.3), so a stop leaves at worst a

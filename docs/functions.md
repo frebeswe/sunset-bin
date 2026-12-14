@@ -65,6 +65,7 @@ and an error when it does not fit. `POWER` and `SQRT` give a `REAL`.
 | `YEAR(d)`, `QUARTER(d)`, `MONTH(d)`, `DAY(d)` | an `INT`: the year, 1 to 4, 1 to 12, 1 to 31 | `GROUP BY YEAR(created), MONTH(created)` |
 | `WEEK(d)`, `WEEKDAY(d)` | the ISO week (1 to 53), the day of the week (1 Monday to 7 Sunday) | |
 | `HOUR(d)`, `MINUTE(d)` | an `INT`: 0 to 23, 0 to 59 | |
+| `EPOCH_MS(d)` | an `INT`: the milliseconds from 1970-01-01T00:00:00Z to `d` (rounded down before 1970) | `EPOCH_MS('2025-06-14')` is 1749859200000; for a table that keeps its times as numbers: `ARCHIVE candles WHERE timestamp < EPOCH_MS(NOW - 548)` |
 
 All of them work in UTC, as every date of sunset is. The text of a date can be given (`YEAR('2026-11-24')`).
 
