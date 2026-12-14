@@ -207,6 +207,14 @@ their requests meanwhile, so **no session expires and no transaction is rolled b
 time does not count for `session-timeout` or `transaction-timeout` afterwards, as for any statement that keeps the engine busy
 (`docs/remote.md`, section 3). A client may still have a time limit of its own for an answer.
 
+A database that has a queue is **not loaded for the queue**. For one that is not open the runner reads only its catalog and the
+two tables of the queue, which says when its first waiting job is due, whether a job was cut off by a stop (section 4.5) and
+whether anything is old enough to be removed; it opens the database when something is to be done and **closes it again when it is
+done** and nothing uses it (no transaction open, no lock held). A database that a request opened is left open: the runner
+closes only what it opened itself. What it read is looked at again when the databases are looked through (every 30 seconds). A
+database that has a queue and is used by nobody takes no memory of its tables, also at the start of the server; one that cannot
+be read this way (a catalog of version 1, a database that a backup is copying) is opened as a whole.
+
 When a run ends the next run of a recurring job is worked out from the time the run **was due**, not the time it ended, so a
 run that was late does not move the rest (`EVERY DAY AT 13:00` run at 13:20 is next due at 13:00 the next day). A run that
 takes longer than the distance between the runs makes the one that was due meanwhile wait: **a job is never run twice at the
@@ -333,6 +341,7 @@ with `SELECT` as before.
 | A run that was missed? | Run once, then the next in the future. | A job that was off for a month is not run thirty times. |
 | How long is it kept? | Done 7 days, failed and interrupted 30, in days, `0` for ever. | What went well is read soon or never; what failed may wait for a person. Whole numbers in one unit, as the other settings. |
 | Do others get in between the statements of a job? | No: a job is run in one turn of the engine. | A row that becomes old, or done, after an `INSERT` has copied the rows would be removed by the `DELETE` without having been copied. A transaction does not stop that: it sees what others have committed. |
+| Is a database kept open for its queue? | No: the queue of one that is not open is read without loading its other tables, and the database is opened for a job and closed after it, if the runner opened it. | `memory-limit` counts every open database, and a database that nobody uses, kept open for the sake of a job a month away, could stop another from opening. |
 | How long may a job run? | `queue-max-run`, 30 seconds for each statement; its own setting. | The others wait while it runs, so the default is that of `statement-timeout`. A server with a heavy job at night raises it without raising the limit of the statements of the clients. |
 | A run that is blocked by a lock? | Deferred a minute, five times, then failed. | A person who holds a cell for a minute should not make the job fail, and one who holds it for an hour should be told. |
 | `BIWEEKLY`? | Every second week, from the week of `FROM` (or of the queueing). | The two weeks have to be counted from somewhere, and that is the one place that can be said in words. |
@@ -360,7 +369,7 @@ begins in the old year, an offset that moves the day, the first run on the day i
 refused, each with its place. `tests/test_queue.c` tests the engine and the runner with a time that the test gives: the
 names of the system, the states of a job, the rights it runs with, locks, transactions, a job that was cut off, the removal of
 what is old, the time limit, the commands of a job and who may give them, and jobs of several statements: their order, their one
-`NOW`, a statement that fails or is blocked, with and without transactions. `tests/test_parser.c` tests `CREATE JOB` and where a
+`NOW`, a statement that fails or is blocked, with and without transactions. A database with a queue that is not used stays closed until a job is due, is closed after it, and one that a request opened stays open. `tests/test_parser.c` tests `CREATE JOB` and where a
 statement ends. `tests/test_server.c` tests that a server runs the queue when it has `queue` on, and not
 otherwise. `tests/test_complete.c` tests Tab in the statements of the queue, and `make browser-test` the tab of Sunset Studio:
 making a queue and a job, running, pausing, resuming and cancelling it, what a client and a read-only token may do, and the
