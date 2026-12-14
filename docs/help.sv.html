@@ -119,6 +119,7 @@ footer { margin-top: 56px; color: var(--muted); font-size: 13px; max-width: 74ch
     <li><a href="#transactions">Transaktioner</a></li>
     <li><a href="#queue">Kön</a></li>
     <li><a href="#backup">Säkerhetskopior</a></li>
+    <li><a href="#archive">Arkivet</a></li>
     <li><a href="#contexts">Kontexter</a></li>
     <li><a href="#server">Server och klienter</a></li>
     <li><a href="#recipes">Recept</a></li>
@@ -368,6 +369,7 @@ SHUTDOWN;             -- stäng databasen (en server kräver --allow-shutdown)</
       <li>Joins: <code>INNER JOIN</code>, <code>LEFT JOIN</code>, <code>RIGHT JOIN</code>, <code>FULL JOIN</code> (med <code>ON</code>) och <code>CROSS JOIN</code>, högst 8 tabeller. En kolumn är <code>o.id</code>, eller <code>id</code> när bara en tabell har den. Två rader sammanfogas bara när deras kontexter passar, som en främmande nyckel hittar sin förälder: order 1 i en kontext möter aldrig kund 1 i en annan. <code>EXPLAIN</code> visar hur varje tabell sammanfogas: med ett index, en hash eller varje par.</li>
       <li>Underfrågor: <code>(SELECT ...)</code> som ett värde (en kolumn, högst en rad; ingen rad är <code>NULL</code>), <code>x [NOT] IN (SELECT ...)</code> och <code>[NOT] EXISTS (SELECT ...)</code>, i listan, <code>WHERE</code>, <code>HAVING</code>, <code>ON</code>, <code>ORDER BY</code>, <code>SET</code> och <code>VALUES</code>. En underfråga kan använda raden i satsen runt den, och då skrivs en kolumn i den satsen med sin tabell eller sitt alias: <code>WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id)</code>. Ett namn utan tabell är alltid en kolumn i underfrågans egna tabeller, och en tabell med alias nås bara via sitt alias (i en underfråga som läser <code>orders o</code> är <code>orders.id</code> en kolumn i satsen runt den). När den yttre raden bara finns i likheter som den, läses underfrågan en gång in i en hash och varje rad slår upp sina värden där (en semi-join): direkt när inget index hittar dess rader, annars när det läser mindre; <code>EXPLAIN</code> visar vilket. En underfråga som ger ett värde och har den formen, till exempel <code>(SELECT COUNT(*) FROM order_line l WHERE l.order_id = o.id)</code>, körs på samma sätt en gång grupperad på nyckeln (en nyckel utan rader får <code>COUNT</code> 0 och <code>SUM</code> <code>NULL</code>), eller in i en hash när den saknar aggregat. Se upp med <code>NOT IN</code>: ett enda <code>NULL</code> bland värdena gör att det aldrig blir sant, som i alla SQL-databaser; <code>NOT EXISTS</code> är det säkra sättet. I en databas med kontexter ser en underfråga, för en rad, de rader som en join skulle sammanfoga med den.</li>
       <li><code>(SELECT ...) AS t</code> efter <code>FROM</code> eller <code>JOIN</code> är en tabell gjord av en <code>SELECT</code>; den måste ha ett namn. <code>UNION</code> ger raderna i två <code>SELECT</code> en gång var, <code>UNION ALL</code> alla, <code>INTERSECT</code> de som finns i båda och <code>EXCEPT</code> de i den första som inte finns i den andra. Satserna har lika många kolumner, namnen är den förstas, <code>INTERSECT</code> görs först, och <code>ORDER BY</code> och <code>LIMIT</code> sist gäller hela svaret (en del med egna skrivs inom parentes).</li>
+      <li>En tabell som har ett <a href="#archive">arkiv</a> läses tillsammans med det med <code>FROM tabell INCLUDING ARCHIVE</code>; <code>UPDATE</code> och <code>DELETE</code> rör det aldrig.</li>
       <li><code>EXPLAIN</code> säger om ett index används, till exempel <code>Index scan on products using idx_price (price &gt;= 4)</code>.</li>
     </ul>
 <pre class="term"><span class="p">sunset(shop)&gt;</span> <b>SELECT name, price * 2 AS doubled FROM products WHERE price &gt; 3 ORDER BY price DESC;</b>
@@ -422,6 +424,7 @@ SHUTDOWN;             -- stäng databasen (en server kräver --allow-shutdown)</
         <tr><td><code>FLOOR</code>, <code>CEIL</code>, <code>ABS</code>, <code>SIGN</code>, <code>POWER(x, y)</code>, <code>SQRT</code></td><td>heltalet under, över; utan tecken; -1, 0 eller 1; en potens; en kvadratrot</td></tr>
         <tr><td><code>TRUNC(d)</code>, <code>TRUNC(d, enhet)</code></td><td>dagen för ett datum, eller början av dess <code>'year'</code>, <code>'quarter'</code>, <code>'month'</code>, <code>'week'</code> (måndag), <code>'hour'</code> eller <code>'minute'</code>: <code>TRUNC(created)</code> är 2026-11-24</td></tr>
         <tr><td><code>YEAR</code>, <code>QUARTER</code>, <code>MONTH</code>, <code>DAY</code>, <code>WEEK</code>, <code>WEEKDAY</code>, <code>HOUR</code>, <code>MINUTE</code></td><td>en del av ett datum som <code>INT</code> (ISO-vecka; måndag är veckodag 1)</td></tr>
+        <tr><td><code>EPOCH_MS(d)</code></td><td>millisekunderna från 1970-01-01T00:00:00Z till ett datum, som en <code>INT</code>: <code>EPOCH_MS('2025-06-14')</code> är 1749859200000; för en tabell som har sina tider som tal, i en regel för <a href="#archive">arkivet</a></td></tr>
         <tr><td><code>TO_CHAR(x, mönster)</code></td><td>ett datum eller tal som text: <code>TO_CHAR(d, 'YYYY-MM-DD HH24:MI')</code>, <code>TO_CHAR(n, '9,999.00')</code>; namn får mönstrets versaler, <code>FM</code> tar bort blanka, <code>"text"</code> behålls</td></tr>
         <tr><td><code>COALESCE(a, b, ...)</code>, <code>NULLIF(a, b)</code></td><td>det första som inte är <code>NULL</code>; <code>NULL</code> när <code>a = b</code>, annars <code>a</code></td></tr>
         <tr><td><code>GREATEST(...)</code>, <code>LEAST(...)</code></td><td>det största, det minsta</td></tr>
@@ -676,6 +679,36 @@ BACKUP ALL DATABASES KEEP 3 BY QUEUE DAILY AT 02:00 NAMED nightly;   -- varje na
       <li>Återställ en databas med <code>RESTORE DATABASE shop FROM 'etikett';</code> (den skriver aldrig över en databas som finns: använd <code>AS</code> för ett annat namn). <code>BY QUEUE</code> kräver <code>queue = yes</code> i <code>server.conf</code>.</li>
       <li><code>KEEP n</code> räknar och tar bara bort kopior som gjorts med <code>KEEP</code> av samma sak, och först när den nya är klar. De som gjorts utan, eller med <code>AS</code>, tas aldrig bort, och inte heller en vars katalog du har döpt om.</li>
       <li>En kopia på samma disk som data skyddar inte mot en trasig disk. Mer i <a href="backup.md">backup.md</a>.</li>
+    </ul>
+  </section>
+  <section id="archive">
+    <h2>Arkivet</h2>
+    <p class="sum">Gamla rader på disk i stället för i minnet, men fortfarande en del av tabellen. En tabell ligger i minnet så länge databasen är öppen. De rader som ingen läser varje dag kan flyttas till ett <strong>arkiv</strong>: filer som skrivs en gång och aldrig ändras, med en liten katalog i minnet. En nyckel som är arkiverad är fortfarande upptagen, och en främmande nyckel kan peka på en arkiverad rad.</p>
+<pre class="syn">SELECT * FROM orders WHERE id = 42;                          -- bara de levande raderna
+SELECT * FROM orders INCLUDING ARCHIVE WHERE id = 42;        -- de levande raderna och de arkiverade
+SELECT * FROM orders ONLY ARCHIVE WHERE created &lt; '2024-02-01';   -- bara de arkiverade
+SELECT o.id, c.name FROM orders INCLUDING ARCHIVE o INNER JOIN customer c ON c.id = o.customer_id;
+
+ARCHIVE orders WHERE created &lt; '2025-01-01';     -- en gång, för hand: ut ur minnet, till disk
+UNARCHIVE orders WHERE id = 7;                   -- tillbaka i minnet (de är levande igen)
+PURGE ARCHIVE orders WHERE created &lt; '2020-01-01';   -- ta bort för gott
+MERGE ARCHIVE orders;                            -- skriv små segment som ett
+SHOW ARCHIVE [orders];                           -- filerna: rader, block, byte, tillstånd
+
+ALTER TABLE orders SET ARCHIVE WHERE created &lt; NOW - 548 DAILY AT 03:00;   -- en regel, som kön kör
+ALTER TABLE orders SET ARCHIVE OFF;
+ALTER DATABASE shop SET ARCHIVE AFTER 365 DAYS [BY booked];    -- samma för varje tabell som har kolumnen
+ALTER DATABASE shop SET ARCHIVE MIN SIZE 50 MB;  -- tabeller som är mindre än så lämnas ifred (0: ingen gräns)
+ARCHIVE orders WHERE created &lt; NOW - 548 BY QUEUE MONTHLY ON 1 AT 03:00 NAMED archive_orders;</pre>
+    <ul>
+      <li><strong>Ett vanligt <code>SELECT</code> läser aldrig arkivet.</strong> Skriv <code>INCLUDING ARCHIVE</code> (levande och arkiverade rader) eller <code>ONLY ARCHIVE</code> efter tabellnamnet och före aliaset. I en join gäller det en tabell, så den andra läses som vanligt. En tabell utan arkiv tar emot orden och ger samma rader. En vy som ska läsa arkivet har orden i sin text.</li>
+      <li><strong>Att läsa arkivet.</strong> Villkoret i satsen utesluter de block som inte kan passa (<code>created &lt; '2024-02-01'</code> läser blocken för den tiden, och en nyckel hittas i ett block). <code>COUNT(*)</code> utan villkor besvaras ur filerna utan att raderna läses. <code>LIMIT</code> stoppar läsningen, och <code>ORDER BY</code> med <code>LIMIT</code> behåller bara de bästa raderna. En sats som inte begränsar raderna (<code>SELECT *</code> över hela arkivet) samlar dem i minnet och stoppas av <code>max-rows</code> och <code>memory-limit</code>.</li>
+      <li><strong>Arkiverade rader är skrivskyddade.</strong> <code>UPDATE</code> och <code>DELETE</code> ser dem inte (en sats som bara träffar arkiverade rader ändrar ingen): ta tillbaka en rad med <code>UNARCHIVE</code> för att ändra den, eller ta bort den med <code>PURGE ARCHIVE</code>. En ny rad, eller en ändrad nyckel, som skulle bli nyckeln till en arkiverad rad vägras, så en tabell är lika giltig med arkiv som utan. <code>ARCHIVE</code>, <code>UNARCHIVE</code> och <code>PURGE ARCHIVE</code> körs inte i en transaktion.</li>
+      <li><strong>Regler.</strong> En regel är ett jobb i kön (<code>INIT QUEUE</code> först, och en server med <code>queue = yes</code>). Den heter <code>archive_&lt;tabell&gt;</code> (eller <code>archive_database</code>) i <code>SHOW QUEUE</code>, och villkoret räknas ut på nytt vid varje körning, så <code>NOW</code> är körningens tid. Utan schema körs den <code>DAILY AT 03:00</code>. En tabells egen regel går före databasens, och <code>SET ARCHIVE OFF</code> tar bort jobbet. Inställningarna <code>archive-batch</code> (1000000: mest en körning flyttar) och <code>archive-segments</code> (24: en körning slår ihop segmenten när en tabell har fler) sätts med <code>SET SERVER</code>.</li>
+      <li><strong>Tabeller med tider som tal.</strong> För en tabell som har sina tider som millisekunder är <code>EPOCH_MS(NOW - 548)</code> gränsen: <code>ALTER TABLE candles SET ARCHIVE WHERE market = 'BTC-EUR' AND timestamp &lt; EPOCH_MS(NOW - 548) MONTHLY ON 1 AT 03:00;</code></li>
+      <li><strong>Små tabeller.</strong> En regel flyttar inget från en tabell vars rader och index tar mindre än databasens minsta storlek (50 MB om inget annat sätts). <code>ARCHIVE tabell WHERE ...</code> för hand bryr sig inte om den.</li>
+      <li><strong>Gränser.</strong> En tabell som har ett arkiv kan inte få en kolumn tillagd, borttagen eller flyttad, och inte en främmande nyckel eller ett unikt index: ta tillbaka raderna med <code>UNARCHIVE</code> först. Att ta bort en rad som arkiverade rader pekar på vägras: ta bort dem med <code>PURGE ARCHIVE</code> först.</li>
+      <li><strong>Säkerhetskopior.</strong> En säkerhetskopia tar med segmenten tillsammans med tabellerna, och <code>RESTORE</code> lägger tillbaka dem, så en kopia av en databas innehåller dess arkiv. <code>SHOW MEMORY</code> räknar arkivets katalog som en del av tabellen, och <code>SHOW STORAGE</code> har filernas byte i <code>archive_mb</code>. Mer i <a href="archiving.md">archiving.md</a>; <code>help archive</code> i skalet är den korta formen.</li>
     </ul>
   </section>
   <section id="contexts">

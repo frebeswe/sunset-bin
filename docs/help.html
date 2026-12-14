@@ -119,6 +119,7 @@ footer { margin-top: 56px; color: var(--muted); font-size: 13px; max-width: 74ch
     <li><a href="#transactions">Transactions</a></li>
     <li><a href="#queue">The queue</a></li>
     <li><a href="#backup">Backup</a></li>
+    <li><a href="#archive">The archive</a></li>
     <li><a href="#contexts">Contexts</a></li>
     <li><a href="#server">Server and clients</a></li>
     <li><a href="#recipes">Recipes</a></li>
@@ -368,6 +369,7 @@ SHUTDOWN;             -- stop the database (a server needs --allow-shutdown)</pr
       <li>Joins: <code>INNER JOIN</code>, <code>LEFT JOIN</code>, <code>RIGHT JOIN</code>, <code>FULL JOIN</code> (with <code>ON</code>) and <code>CROSS JOIN</code>, at most 8 tables. A column is <code>o.id</code>, or <code>id</code> when only one table has it. Two rows are joined only when their contexts fit, as a foreign key finds its parent: order 1 of one context never meets customer 1 of another. <code>EXPLAIN</code> shows how each table is joined: by an index, a hash or every pair.</li>
       <li>Sub-queries: <code>(SELECT ...)</code> as a value (one column, at most one row; no row is <code>NULL</code>), <code>x [NOT] IN (SELECT ...)</code> and <code>[NOT] EXISTS (SELECT ...)</code>, in the select list, <code>WHERE</code>, <code>HAVING</code>, <code>ON</code>, <code>ORDER BY</code>, <code>SET</code> and <code>VALUES</code>. A sub-query can use the row of the statement around it, and then a column of that statement is written with its table or alias: <code>WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id)</code>. A plain name is always a column of the sub-query's own tables, and a table with an alias is named by its alias (in a sub-query that reads <code>orders o</code>, <code>orders.id</code> is a column of the statement around it). When the outer row is only in equalities like that one, the sub-query is read once into a hash and each row looks its values up (a semi-join): at once when no index finds its rows, else when that reads less; <code>EXPLAIN</code> says which. A value sub-query of that shape, such as <code>(SELECT COUNT(*) FROM order_line l WHERE l.order_id = o.id)</code>, is run once grouped by the key in the same way (a key with no rows gets <code>COUNT</code> 0, <code>SUM</code> <code>NULL</code>), or into a hash when it has no aggregate. Watch out for <code>NOT IN</code>: one <code>NULL</code> among the values makes it never true, as in every SQL database; <code>NOT EXISTS</code> is the safe way. In a database with contexts a sub-query sees, for a row, the rows that a join would join with it.</li>
       <li><code>(SELECT ...) AS t</code> after <code>FROM</code> or <code>JOIN</code> is a table made of a <code>SELECT</code>; it needs a name. <code>UNION</code> gives the rows of two <code>SELECT</code>s each once, <code>UNION ALL</code> all of them, <code>INTERSECT</code> those in both and <code>EXCEPT</code> those of the first that are not in the second. The <code>SELECT</code>s have the same number of columns, the names are those of the first, <code>INTERSECT</code> is done first, and <code>ORDER BY</code> and <code>LIMIT</code> at the end are for the whole answer (a part with its own is written in parentheses).</li>
+      <li>A table that has an <a href="#archive">archive</a> is read together with it by <code>FROM table INCLUDING ARCHIVE</code>; <code>UPDATE</code> and <code>DELETE</code> never touch it.</li>
       <li><code>EXPLAIN</code> says whether an index is used, for example <code>Index scan on products using idx_price (price &gt;= 4)</code>.</li>
     </ul>
 <pre class="term"><span class="p">sunset(shop)&gt;</span> <b>SELECT name, price * 2 AS doubled FROM products WHERE price &gt; 3 ORDER BY price DESC;</b>
@@ -422,6 +424,7 @@ SHUTDOWN;             -- stop the database (a server needs --allow-shutdown)</pr
         <tr><td><code>FLOOR</code>, <code>CEIL</code>, <code>ABS</code>, <code>SIGN</code>, <code>POWER(x, y)</code>, <code>SQRT</code></td><td>the whole number below, above; without the sign; -1, 0 or 1; a power; a square root</td></tr>
         <tr><td><code>TRUNC(d)</code>, <code>TRUNC(d, unit)</code></td><td>the day of a date, or the start of its <code>'year'</code>, <code>'quarter'</code>, <code>'month'</code>, <code>'week'</code> (Monday), <code>'hour'</code> or <code>'minute'</code>: <code>TRUNC(created)</code> is 2026-11-24</td></tr>
         <tr><td><code>YEAR</code>, <code>QUARTER</code>, <code>MONTH</code>, <code>DAY</code>, <code>WEEK</code>, <code>WEEKDAY</code>, <code>HOUR</code>, <code>MINUTE</code></td><td>a part of a date as an <code>INT</code> (the ISO week; Monday is weekday 1)</td></tr>
+        <tr><td><code>EPOCH_MS(d)</code></td><td>the milliseconds from 1970-01-01T00:00:00Z to a date, as an <code>INT</code>: <code>EPOCH_MS('2025-06-14')</code> is 1749859200000; for a table that keeps its times as numbers, in a rule of the <a href="#archive">archive</a></td></tr>
         <tr><td><code>TO_CHAR(x, pattern)</code></td><td>a date or a number as text: <code>TO_CHAR(d, 'YYYY-MM-DD HH24:MI')</code>, <code>TO_CHAR(n, '9,999.00')</code>; names take the case of the pattern, <code>FM</code> takes away blanks, <code>"text"</code> is kept</td></tr>
         <tr><td><code>COALESCE(a, b, ...)</code>, <code>NULLIF(a, b)</code></td><td>the first that is not <code>NULL</code>; <code>NULL</code> when <code>a = b</code>, else <code>a</code></td></tr>
         <tr><td><code>GREATEST(...)</code>, <code>LEAST(...)</code></td><td>the largest, the smallest</td></tr>
@@ -675,6 +678,36 @@ BACKUP ALL DATABASES KEEP 3 BY QUEUE DAILY AT 02:00 NAMED nightly;   -- every ni
       <li>To put a database back, use <code>RESTORE DATABASE shop FROM 'label';</code> (it never writes over a database that is there: use <code>AS</code> for another name). <code>BY QUEUE</code> needs <code>queue = yes</code> in <code>server.conf</code>.</li>
       <li><code>KEEP n</code> counts and removes only backups that were made with <code>KEEP</code> of the same thing, after the new one is complete. Those made without it, or with <code>AS</code>, are never removed, and neither is one whose directory you have renamed.</li>
       <li>A backup on the same disk as the data is no protection against a broken disk. More in <a href="backup.md">backup.md</a>.</li>
+    </ul>
+  </section>
+  <section id="archive">
+    <h2>The archive</h2>
+    <p class="sum">Old rows on disk instead of in memory, and still part of the table. A table is held in memory while its database is open; the rows that nobody reads every day can be moved to an <strong>archive</strong>: files that are written once and never changed, with a small directory in memory. A key that is archived is still taken, and a foreign key can refer to an archived row.</p>
+<pre class="syn">SELECT * FROM orders WHERE id = 42;                          -- the live rows only
+SELECT * FROM orders INCLUDING ARCHIVE WHERE id = 42;        -- the live rows and the archived ones
+SELECT * FROM orders ONLY ARCHIVE WHERE created &lt; '2024-02-01';   -- the archived ones only
+SELECT o.id, c.name FROM orders INCLUDING ARCHIVE o INNER JOIN customer c ON c.id = o.customer_id;
+
+ARCHIVE orders WHERE created &lt; '2025-01-01';     -- once, by hand: out of memory, onto disk
+UNARCHIVE orders WHERE id = 7;                   -- back into memory (they stay live)
+PURGE ARCHIVE orders WHERE created &lt; '2020-01-01';   -- remove for good
+MERGE ARCHIVE orders;                            -- write small segments as one
+SHOW ARCHIVE [orders];                           -- the files: rows, blocks, bytes, state
+
+ALTER TABLE orders SET ARCHIVE WHERE created &lt; NOW - 548 DAILY AT 03:00;   -- a rule, run by the queue
+ALTER TABLE orders SET ARCHIVE OFF;
+ALTER DATABASE shop SET ARCHIVE AFTER 365 DAYS [BY booked];    -- the same for every table with the column
+ALTER DATABASE shop SET ARCHIVE MIN SIZE 50 MB;  -- tables smaller than this are left alone (0: no minimum)
+ARCHIVE orders WHERE created &lt; NOW - 548 BY QUEUE MONTHLY ON 1 AT 03:00 NAMED archive_orders;</pre>
+    <ul>
+      <li><strong>A plain <code>SELECT</code> never reads the archive.</strong> Write <code>INCLUDING ARCHIVE</code> (live and archived rows) or <code>ONLY ARCHIVE</code> after the table name and before its alias. In a join it belongs to one table, so the other table is read as usual. A table without an archive accepts the words and gives the same rows. A view that is to read the archive has the words in its text.</li>
+      <li><strong>Reading the archive.</strong> The condition of the statement leaves out the blocks that cannot match (<code>created &lt; '2024-02-01'</code> reads the blocks of that time; a key is found in one block). <code>COUNT(*)</code> with no condition is answered from the files without reading the rows. <code>LIMIT</code> stops the reading, and <code>ORDER BY</code> with <code>LIMIT</code> keeps only the best rows. A statement that does not narrow the rows (<code>SELECT *</code> over all of it) collects them in memory and is stopped by <code>max-rows</code> and <code>memory-limit</code>.</li>
+      <li><strong>Archived rows are read-only.</strong> <code>UPDATE</code> and <code>DELETE</code> do not see them (a statement that matches only archived rows changes none): <code>UNARCHIVE</code> a row to change it, or <code>PURGE ARCHIVE</code> it. A new row, or a changed key, that would be the key of an archived row is refused, so a table is as valid with an archive as without. <code>ARCHIVE</code>, <code>UNARCHIVE</code> and <code>PURGE ARCHIVE</code> are not run inside a transaction.</li>
+      <li><strong>Rules.</strong> A rule is a job of the queue (<code>INIT QUEUE</code> first, and a server with <code>queue = yes</code>); it is called <code>archive_&lt;table&gt;</code> (or <code>archive_database</code>) in <code>SHOW QUEUE</code>, and the condition is worked out again at each run, so <code>NOW</code> is the time of the run. Without a schedule it runs <code>DAILY AT 03:00</code>. A rule of a table goes before that of the database, and <code>SET ARCHIVE OFF</code> takes the job away. The settings <code>archive-batch</code> (1000000: the most that a run moves) and <code>archive-segments</code> (24: a run merges the segments when a table has more) are set with <code>SET SERVER</code>.</li>
+      <li><strong>Tables kept as numbers.</strong> For a table that keeps its times as milliseconds, <code>EPOCH_MS(NOW - 548)</code> is the limit: <code>ALTER TABLE candles SET ARCHIVE WHERE market = 'BTC-EUR' AND timestamp &lt; EPOCH_MS(NOW - 548) MONTHLY ON 1 AT 03:00;</code></li>
+      <li><strong>Small tables.</strong> A rule moves nothing from a table whose rows and indexes take less than the minimum size of the database (50 MB unless set). <code>ARCHIVE table WHERE ...</code> by hand ignores it.</li>
+      <li><strong>Limits.</strong> A table that has an archive cannot get a column added, dropped or moved, or a foreign key or a unique index made: <code>UNARCHIVE</code> its rows first. A delete of a row that archived rows refer to is refused: <code>PURGE ARCHIVE</code> them first.</li>
+      <li><strong>Backup.</strong> A backup copies the segments with the tables, and <code>RESTORE</code> puts them back, so a backup of a database holds its archive. <code>SHOW MEMORY</code> counts the directory of an archive as a part of its table, and <code>SHOW STORAGE</code> has the bytes of the files in <code>archive_mb</code>. More in <a href="archiving.md">archiving.md</a>; <code>help archive</code> in the shell is the short form.</li>
     </ul>
   </section>
   <section id="contexts">
