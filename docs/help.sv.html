@@ -639,8 +639,8 @@ CREATE JOB archive DAILY AT 03:00 AS (        -- flera satser som ett jobb, med 
     INSERT INTO orders_archive SELECT * FROM orders WHERE created &lt; NOW - 365;
     DELETE FROM orders WHERE created &lt; NOW - 365
 );
-SHOW QUEUE;                                   -- jobben: status, nästa körning, senaste fel
-SHOW QUEUE HISTORY [n];                       -- de senaste körningarna
+SHOW QUEUE;                                   -- jobben: status, nästa körning, senaste körningens sekunder, fel
+SHOW QUEUE HISTORY [n];                       -- de senaste körningarna, med sekunderna var och en tog
 RUN QUEUE purge;                              -- så snart det går, utöver schemat
 PAUSE QUEUE purge;   RESUME QUEUE purge;      -- jobbets nummer går också bra
 CANCEL QUEUE purge;                           -- tar bort jobbet och dess körningar
@@ -671,7 +671,7 @@ DROP QUEUE;                                   -- tar bort kön med alla jobb</pr
 <pre class="syn">BACKUP DATABASE shop;                         -- administratören; namnet tas från tiden
 BACKUP ALL DATABASES AS 'before';             -- eller med ett eget namn
 BACKUP ALL DATABASES KEEP 3;                  -- ta sedan bort äldre, så att 3 finns kvar
-SHOW BACKUPS;                                 -- databaser, filer, storlek och tid
+SHOW BACKUPS;                                 -- databaser, filer, storlek, tid och sekunder det tog
 BACKUP ALL DATABASES KEEP 3 BY QUEUE DAILY AT 02:00 NAMED nightly;   -- varje natt, av kön</pre>
     <ul>
       <li><code>BACKUP</code> svarar när kopian är klar och ligger på disk. Bara det som skulle byta ut en tabellfil (<code>DROP TABLE</code>, <code>ALTER TABLE</code>, <code>DROP DATABASE</code>, <code>ALTER DATABASE</code>, <code>DROP QUEUE</code>) väntar på den.</li>

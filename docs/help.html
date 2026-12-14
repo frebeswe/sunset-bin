@@ -638,8 +638,8 @@ CREATE JOB archive DAILY AT 03:00 AS (        -- several statements as one job, 
     INSERT INTO orders_archive SELECT * FROM orders WHERE created &lt; NOW - 365;
     DELETE FROM orders WHERE created &lt; NOW - 365
 );
-SHOW QUEUE;                                   -- the jobs: state, next run, last error
-SHOW QUEUE HISTORY [n];                       -- the latest runs
+SHOW QUEUE;                                   -- the jobs: state, next run, seconds of the last run, error
+SHOW QUEUE HISTORY [n];                       -- the latest runs, with the seconds each took
 RUN QUEUE purge;                              -- as soon as possible, besides the schedule
 PAUSE QUEUE purge;   RESUME QUEUE purge;      -- the number of a job works too
 CANCEL QUEUE purge;                           -- removes the job and its runs
@@ -670,7 +670,7 @@ DROP QUEUE;                                   -- removes the queue with all its 
 <pre class="syn">BACKUP DATABASE shop;                         -- the administrator; named from the time
 BACKUP ALL DATABASES AS 'before';             -- or with a name of your own
 BACKUP ALL DATABASES KEEP 3;                  -- then remove older ones, so that 3 are left
-SHOW BACKUPS;                                 -- databases, files, size and time
+SHOW BACKUPS;                                 -- databases, files, size, time and seconds taken
 BACKUP ALL DATABASES KEEP 3 BY QUEUE DAILY AT 02:00 NAMED nightly;   -- every night, by the queue</pre>
     <ul>
       <li><code>BACKUP</code> answers when the backup is complete and on disk. Only what would replace a table file (<code>DROP TABLE</code>, <code>ALTER TABLE</code>, <code>DROP DATABASE</code>, <code>ALTER DATABASE</code>, <code>DROP QUEUE</code>) waits for it.</li>

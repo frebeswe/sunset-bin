@@ -119,7 +119,7 @@ DROP BACKUP 'label';
 - A client that goes away does not stop the backup: it is made all the same, and `SHOW BACKUPS` shows it. The shell that is
   connected to a server waits five minutes for an answer, so a backup that takes longer than that ends the wait but not the
   backup.
-- `SHOW BACKUPS` lists the label, the databases, the files, the size and the time of each backup in the directory.
+- `SHOW BACKUPS` lists the label, the databases, the files, the size, the time and the seconds it took (`seconds`; `NULL` for a backup made before this was written down) of each backup in the directory. The seconds are written in the marker of the backup.
 - The server writes a line in its log when a backup is made or has failed.
 
 **Where** is the setting `backup-dir` (`server.conf` or `--backup-dir`). It has no default, so a client can choose the label of a

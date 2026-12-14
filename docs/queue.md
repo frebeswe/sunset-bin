@@ -125,8 +125,8 @@ in a database where every change is a transaction, the job is in the queue after
 |---|---|
 | `INIT QUEUE` | creates the tables of the queue in the current database (section 3). Needs the administrator. |
 | `DROP QUEUE` | removes the tables and so every job. Refused while a job runs. Needs the administrator. |
-| `SHOW QUEUE [FORMAT ...]` | the jobs that the session can see, as a result: id, name, state, schedule, next run, last run, runs, failures, last error. |
-| `SHOW QUEUE HISTORY [n]` | the last runs, the newest first (default 50, at most 100 000): id, job, started, finished, state, changed, error. |
+| `SHOW QUEUE [FORMAT ...]` | the jobs that the session can see, as a result: id, name, state, schedule, next run, last run, the seconds the last run took (`last_seconds`), runs, failures, last error. |
+| `SHOW QUEUE HISTORY [n]` | the last runs, the newest first (default 50, at most 100 000): id, job, started, finished, seconds (`finished` less `started`), state, changed, error. |
 | `CANCEL QUEUE job` | removes a job, and its rows in `$queue_runs`. |
 | `RUN QUEUE job` | runs the job as soon as the server has time, besides its schedule. |
 | `PAUSE QUEUE job`, `RESUME QUEUE job` | keeps a job from running, and lets it run again. |
@@ -214,6 +214,10 @@ done** and nothing uses it (no transaction open, no lock held). A database that 
 closes only what it opened itself. What it read is looked at again when the databases are looked through (every 30 seconds). A
 database that has a queue and is used by nobody takes no memory of its tables, also at the start of the server; one that cannot
 be read this way (a catalog of version 1, a database that a backup is copying) is opened as a whole.
+
+A server says in its log how each run ended and how long it took, for example
+`queue job 2 'nightly' in ops: done after 4.412 s`. `SHOW QUEUE HISTORY` has the same seconds. The seconds of a job of a database
+that the runner had to open count the opening too.
 
 When a run ends the next run of a recurring job is worked out from the time the run **was due**, not the time it ended, so a
 run that was late does not move the rest (`EVERY DAY AT 13:00` run at 13:20 is next due at 13:00 the next day). A run that
