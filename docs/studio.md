@@ -94,7 +94,7 @@ Every request is `fetch` to the same server, with the token as a bearer and, aft
 transactions and the context, and the tabs **Statement**, **Queues**, **Info**, **Locks** and **Backups**. The Statement tab has the groups **Tables**,
 **Lists** and **Views** as chips, and the tabs **SQL editor**, **Explain** (the plan of the statement that was run), **Definition** and **DDL info**; after the login Statement and the SQL editor are chosen. Beside it are **palettes**: **Help**, the **Shell** and **Trace**, in
 the colours of a terminal, on the right of the page when the window is at least 1 100 px wide (the page leaves room for them), and on top of it
-when it is narrower. The header shows the context and the computer of the server (its name and platform; `SHOW INFO` in the SQL editor tells more). What each tab and form does is in `docs/remote.md`, section 9.3.
+when it is narrower. The header shows the context and the computer of the server (its name and platform; `SHOW INFO` in the SQL editor tells more). What each tab and form does is in `docs/remote.md`, section 9.3 (a copy of a table or of a database, `docs/copy.md`, section 7, is made from the structure of the table and from the Info tab).
 
 **Results.** An answer is fetched whole (the server limits its size, `docs/remote.md`, section 5.4) and the page draws it **15 rows to a page**, with
 First, Previous, Next and Last. The paging is done in the page, from the rows that it has, so turning a page asks for nothing. The other formats (`csv`, `json`, `jsonl`, `yaml`, `xml`) are asked for from the server and shown as the text they are.

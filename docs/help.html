@@ -119,6 +119,7 @@ footer { margin-top: 56px; color: var(--muted); font-size: 13px; max-width: 74ch
     <li><a href="#transactions">Transactions</a></li>
     <li><a href="#queue">The queue</a></li>
     <li><a href="#backup">Backup</a></li>
+    <li><a href="#copy">Copy</a></li>
     <li><a href="#archive">The archive</a></li>
     <li><a href="#contexts">Contexts</a></li>
     <li><a href="#server">Server and clients</a></li>
@@ -679,6 +680,25 @@ BACKUP ALL DATABASES KEEP 3 BY QUEUE DAILY AT 02:00 NAMED nightly;   -- every ni
       <li>To put a database back, use <code>RESTORE DATABASE shop FROM 'label';</code> (it never writes over a database that is there: use <code>AS</code> for another name). <code>BY QUEUE</code> needs <code>queue = yes</code> in <code>server.conf</code>.</li>
       <li><code>KEEP n</code> counts and removes only backups that were made with <code>KEEP</code> of the same thing, after the new one is complete. Those made without it, or with <code>AS</code>, are never removed, and neither is one whose directory you have renamed.</li>
       <li>A backup on the same disk as the data is no protection against a broken disk. More in <a href="backup.md">backup.md</a>.</li>
+    </ul>
+  </section>
+  <section id="copy">
+    <h2>Copy</h2>
+    <p class="sum">A table, a database, a view or a list made of another, with the same shape and the same data. For trying a change on a copy, or a report against real rows.</p>
+<pre class="syn">COPY TABLE orders;                            -- the administrator; orders_1 (or _2 ...)
+COPY TABLE orders AS orders_test;             -- a name of your own
+COPY TABLE orders AS orders_shape WITHOUT DATA;   -- the shape only
+COPY TABLE orders TO shop_test;               -- in another database
+COPY DATABASE shop;                           -- shop_1
+COPY DATABASE shop AS shop_test;
+COPY DATABASE shop AS shop_shape WITHOUT DATA;   -- tables, lists, views, no rows or jobs
+COPY VIEW recent AS recent_test;               -- a view of the same SELECT
+COPY LIST colours;                            -- colours_1: the same values</pre>
+    <ul>
+      <li><strong>Nothing is written over</strong>: a name that a table, a list, a view or a database has is refused. To replace, drop first.</li>
+      <li>A table copy has the columns, defaults, primary key, indexes, foreign keys (a table that refers to itself refers to its copy), the rows and <strong>the <a href="#archive">archive</a></strong>. <code>TO</code> makes it in another database, where keys to other tables are left out. The copy is a child of the same parents, so a cascading <code>DELETE</code> of a parent takes its rows too.</li>
+      <li>A database copy has every file but the indexes (they are built when it is first opened), and <strong>its queue jobs are paused</strong>: <code>RESUME QUEUE job</code> starts one. The files are copied beside the others, as a backup is made: the session that copies waits, the server does not.</li>
+      <li>Not inside a transaction, and not of a database that a backup is being made of. The memory of the copy counts against <code>memory-limit</code>. More in <a href="copy.md">copy.md</a>.</li>
     </ul>
   </section>
   <section id="archive">

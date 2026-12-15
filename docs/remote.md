@@ -849,7 +849,9 @@ its requests go one after the other, since a session may have one request in fli
   it took and its size), **Queue** (jobs, next and last run with its seconds) and the **tokens that reach the database**: their
   number, name, kind, database, contexts, expiry and whether they are valid (`GET /v1/tokens`, the administrator and the issuers). It is made of
   the statements `SHOW INFO`, `SHOW STORAGE`, `SHOW MEMORY`, `SHOW ARCHIVE`, `SHOW BACKUPS`, `SHOW QUEUE` and the SHOW of the objects, so what
-  the token of the page may not ask for is left out of the tab.
+  the token of the page may not ask for is left out of the tab. The administrator also has **Copy the database** under it: a name for
+  the copy (empty: the name that `COPY DATABASE` makes up) and a button (`docs/copy.md`, section 7); the structure of a table has the
+  same for a table, **Copy table**, with **Without data**.
 - **The Backups tab** has the backups that the server has in its `backup-dir` (`SHOW BACKUPS`, read again every ten seconds), for
   every database, whichever is chosen. The administrator has **+ Back up** (a database or all of them, a name or one made from the
   time, and Keep: `BACKUP`), **Restore…** on each backup (a database of it, or all, under its own name or another: `RESTORE`; a database

@@ -119,6 +119,7 @@ footer { margin-top: 56px; color: var(--muted); font-size: 13px; max-width: 74ch
     <li><a href="#transactions">Transaktioner</a></li>
     <li><a href="#queue">Kön</a></li>
     <li><a href="#backup">Säkerhetskopior</a></li>
+    <li><a href="#copy">Kopiera</a></li>
     <li><a href="#archive">Arkivet</a></li>
     <li><a href="#contexts">Kontexter</a></li>
     <li><a href="#server">Server och klienter</a></li>
@@ -680,6 +681,25 @@ BACKUP ALL DATABASES KEEP 3 BY QUEUE DAILY AT 02:00 NAMED nightly;   -- varje na
       <li>Återställ en databas med <code>RESTORE DATABASE shop FROM 'etikett';</code> (den skriver aldrig över en databas som finns: använd <code>AS</code> för ett annat namn). <code>BY QUEUE</code> kräver <code>queue = yes</code> i <code>server.conf</code>.</li>
       <li><code>KEEP n</code> räknar och tar bara bort kopior som gjorts med <code>KEEP</code> av samma sak, och först när den nya är klar. De som gjorts utan, eller med <code>AS</code>, tas aldrig bort, och inte heller en vars katalog du har döpt om.</li>
       <li>En kopia på samma disk som data skyddar inte mot en trasig disk. Mer i <a href="backup.md">backup.md</a>.</li>
+    </ul>
+  </section>
+  <section id="copy">
+    <h2>Kopiera</h2>
+    <p class="sum">En tabell, en databas, en vy eller en lista som görs av en annan, med samma form och samma data. För att pröva en ändring på en kopia, eller köra en rapport mot riktiga rader.</p>
+<pre class="syn">COPY TABLE orders;                            -- administratören; orders_1 (eller _2 ...)
+COPY TABLE orders AS orders_test;             -- ett eget namn
+COPY TABLE orders AS orders_shape WITHOUT DATA;   -- bara formen
+COPY TABLE orders TO shop_test;               -- i en annan databas
+COPY DATABASE shop;                           -- shop_1
+COPY DATABASE shop AS shop_test;
+COPY DATABASE shop AS shop_shape WITHOUT DATA;   -- tabeller, listor, vyer, inga rader eller jobb
+COPY VIEW recent AS recent_test;               -- en vy med samma SELECT
+COPY LIST colours;                            -- colours_1: samma värden</pre>
+    <ul>
+      <li><strong>Inget skrivs över</strong>: ett namn som en tabell, en lista, en vy eller en databas har nekas. Vill du byta ut den, ta bort den först.</li>
+      <li>En tabellkopia har kolumnerna, standardvärdena, primärnyckeln, indexen, de främmande nycklarna (en tabell som pekar på sig själv pekar på sin kopia), raderna och <strong><a href="#archive">arkivet</a></strong>. <code>TO</code> gör den i en annan databas, där nycklar till andra tabeller lämnas utanför. Kopian är barn till samma föräldrar, så en <code>DELETE</code> med cascade av en förälder tar också dess rader.</li>
+      <li>En databaskopia har alla filer utom indexen (de byggs när den först öppnas), och <strong>jobben i dess kö är pausade</strong>: <code>RESUME QUEUE job</code> startar ett. Servern väntar medan filerna kopieras (en till två sekunder per gigabyte).</li>
+      <li>Inte i en transaktion, och inte av en databas som en säkerhetskopia görs av. Kopians minne räknas mot <code>memory-limit</code>. Mer i <a href="copy.md">copy.md</a>.</li>
     </ul>
   </section>
   <section id="archive">
