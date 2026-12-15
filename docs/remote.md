@@ -786,7 +786,7 @@ its requests go one after the other, since a session may have one request in fli
   width that is left, with **Help** and the **Shell** (the command line of sunset in the page) as palettes on the right, open when the window is at least
   1 100 px wide; **Trace** (the statements that the page sends) takes the place of the Shell when it is opened. The header shows the
   context and the computer of the server with its platform (`malta · Linux`; the name of the page address alone can be a tunnel).
-- **Inside the frame** come the database, the transactions and the context, then four tabs: **Statement**, **Queues**, **Locks** and **Backups**.
+- **Inside the frame** come the database, the transactions and the context, then five tabs: **Statement**, **Queues**, **Info**, **Locks** and **Backups**.
   An error from the row above them goes to the Statement tab, where it is shown.
 - **The Statement tab** has the groups **Tables**, **Lists** and **Views**, each with its chips and its `+ New table`,
   `+ New list` or `+ New view`, and the box **Join on click**. A click on a chip chooses it and writes a `SELECT` of it in the SQL editor;
@@ -839,8 +839,17 @@ its requests go one after the other, since a session may have one request in fli
 - **The Locks tab** has the answer of `SHOW LOCKS` (table, key, column, client, seconds, and whether the lock
   is the session's own). It is asked again after every `LOCK`, `UNLOCK`, `UPDATE`, `DELETE` and `DROP` of the page and every five seconds,
   as a background request that does not stop the page from being used. Both happen only while the tab is shown.
-- **The Queues tab** has the jobs of the database, with Run, Pause or Resume and Cancel, their statements and
-  latest runs, and **Create the queue** and **+ New job** (`docs/queue.md`, section 7).
+- **The Queues tab** has the jobs of the database, with the seconds that the last run took, Run, Pause or Resume and Cancel,
+  their statements and latest runs, and **Create the queue** and **+ New job** (`docs/queue.md`, section 7).
+- **The Info tab** is what the server knows of the chosen database, in groups, read again every 30 seconds while it is shown:
+  **Database** (name, path, the server, version, computer, level of transactions, context, the minimum size of the archive),
+  **Size** (on disk with the blocks and the block size, for tables, indexes and archive; live, which is what rows and indexes take in
+  memory, and with how many rows; archived rows, segments and bytes, also before compressing), **Contents** (tables, indexes,
+  foreign keys, lists, views and contexts: not the tables of the system), **Backups** (the last one of the database, its time, how long
+  it took and its size), **Queue** (jobs, next and last run with its seconds) and the **tokens that reach the database**: their
+  number, name, kind, database, contexts, expiry and whether they are valid (`GET /v1/tokens`, the administrator and the issuers). It is made of
+  the statements `SHOW INFO`, `SHOW STORAGE`, `SHOW MEMORY`, `SHOW ARCHIVE`, `SHOW BACKUPS`, `SHOW QUEUE` and the SHOW of the objects, so what
+  the token of the page may not ask for is left out of the tab.
 - **The Backups tab** has the backups that the server has in its `backup-dir` (`SHOW BACKUPS`, read again every ten seconds), for
   every database, whichever is chosen. The administrator has **+ Back up** (a database or all of them, a name or one made from the
   time, and Keep: `BACKUP`), **Restore…** on each backup (a database of it, or all, under its own name or another: `RESTORE`; a database

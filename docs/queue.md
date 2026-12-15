@@ -308,9 +308,9 @@ statements see the same `NOW` (section 2.3).
 `help queue` in the shell, and the help of Sunset Studio, list the statements of the queue and how a schedule is written. Tab
 completes them as it does the rest of the language (`docs/shell.md`), also the statements inside the parentheses of `CREATE JOB`.
 
-Sunset Studio has a tab **Queues**, beside **Statement** and **Locks**:
+Sunset Studio has a tab **Queues**, beside **Statement**, **Info** and **Locks**:
 
-- **The list** is the jobs that the context sees: number, name, state, schedule, next run, last run, runs and failures, and for
+- **The list** is the jobs that the context sees: number, name, state, schedule, next run, last run, the seconds that it took, runs and failures, and for
   the administrator the context. Times are UTC. The tab is read again every five seconds while it is shown, since jobs run by themselves, and
   after a statement of the page that changes the queue.
 - **A job that is opened** (its number) shows its statements, its last error and its last ten runs.
