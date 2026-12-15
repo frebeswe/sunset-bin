@@ -337,7 +337,9 @@ POST /v1/tokens     {"role": "viewer", "label": "studio", "database": "shop", "e
 - **The file.** One line in `tokens` with the role `viewer` and `-` for the grants. It is a version 3 file, but a program from
   before the viewers refuses a file that has one ("a damaged token line"): upgrade the program before the first viewer token is
   made. Only the administrator makes a viewer token (an issuer is `403`), and `--database` ties it to one database as for any
-  token. `sunset token list` shows `[read only]`.
+  token. `sunset token list` shows `[read only]`. A viewer that is tied to a database is **told of that database only**: `SHOW
+  DATABASES` lists it alone (so do Studio's chooser, `sunset databases` and the Tab of the shell), `SHOW BACKUPS` has the backups
+  that hold it and names no other database in them, and `SHOW MEMORY` and `SHOW STORAGE` tell of it only.
 - **What it does not give.** It is not a way to hide data: a viewer sees all of it. For who may see only a part, the grants of a
   context token are the tool.
 
