@@ -848,12 +848,14 @@ its requests go one after the other, since a session may have one request in fli
   foreign keys, lists, views and contexts: not the tables of the system), **Backups** (the last one of the database, its time, how long
   it took and its size), **Queue** (jobs, next and last run with its seconds) and the **tokens that reach the database**: their
   number, name, kind, database, contexts, expiry and whether they are valid (`GET /v1/tokens`, the administrator and the issuers). It is made of
-  the statements `SHOW INFO`, `SHOW STORAGE`, `SHOW MEMORY`, `SHOW ARCHIVE`, `SHOW BACKUPS`, `SHOW QUEUE` and the SHOW of the objects, so what
-  the token of the page may not ask for is left out of the tab. The administrator also has **Copy the database** under it: a name for
+  the statements `SHOW INFO`, `SHOW STORAGE`, `SHOW MEMORY`, `SHOW ARCHIVE`, `SHOW BACKUPS`, `SHOW QUEUE` and the SHOW of the objects. What
+  the server refuses is not left out silently: a database without a queue says so under **Queue**, and a group that could not be read
+  is named under **Could not be read** with the reason (a token for another database, a database that does not fit in memory). The administrator also has **Copy the database** under it: a name for
   the copy (empty: the name that `COPY DATABASE` makes up) and a button (`docs/copy.md`, section 7); the structure of a table has the
   same for a table, **Copy table**, with **Without data**.
-- **The Backups tab** has the backups that the server has in its `backup-dir` (`SHOW BACKUPS`, read again every ten seconds), for
-  every database, whichever is chosen. The administrator has **+ Back up** (a database or all of them, a name or one made from the
+- **The Backups tab** has the backups that the server has in its `backup-dir` (`SHOW BACKUPS`, read again every ten seconds): those
+  that hold the database that is chosen (the message says how many there are in all), or, with **All databases**, every one. The
+  form of Restore offers the chosen database first. The administrator has **+ Back up** (a database or all of them, a name or one made from the
   time, and Keep: `BACKUP`), **Restore…** on each backup (a database of it, or all, under its own name or another: `RESTORE`; a database
   that is there is never written over) and **Remove**, which asks twice (`DROP BACKUP`). A read-only token sees the list and has no
   buttons; a client of a context is told that backups are the administrator's, and a server without `backup-dir` says so
