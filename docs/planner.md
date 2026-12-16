@@ -228,6 +228,13 @@ not in the index, and the index must be on that column alone, so that rows with 
 A range on the same column in the `WHERE` (`WHERE id > 1000 ORDER BY id LIMIT 10`, the next page) is read from where it starts. It is used when
 the statement sees one context, and descending order walks the blocks of equal keys backwards, keeping the order of equal keys.
 
+The index of the condition gives the order too when it has several columns, the `ORDER BY` column is the last of them and the condition fixes
+every column before it with `=`: `WHERE status = 'INGESTED' AND schema_name = 'frame' ORDER BY seq DESC LIMIT 1` with an index on
+`(status, schema_name, seq)` reads one entry. In the stretch of the condition the entries are in the order of `seq`, and equal keys (the whole
+key is equal then) are in row id order. A range on `seq` is read from where it starts, and the rest of the condition (`AND purpose != 'x'`) is
+tested on the rows that the walk finds. With a column of the index left free (`WHERE status = 'INGESTED' ORDER BY seq` on that index) the entries
+are not in the order of `seq`, and the rows are sorted. On a table of 150 000 rows the first statement went from 61 ms to under 1 ms.
+
 If a condition that few rows meet makes the walk look at many more entries than the page needs (more than 50 times the rows wanted, and at
 least 2 000), it gives up and the rows are found the ordinary way. With no condition and an `OFFSET`, the first `OFFSET` entries are stepped
 over without reading their rows, so `ORDER BY id LIMIT 10 OFFSET 500000` costs the page: 5 µs on a table of a million rows, 3.7 ms without the
