@@ -125,7 +125,9 @@ view cheap SELECT id FROM products WHERE price < 10
   name of its file without `.idx` when that is not the name of the index (section 3.4).
 - `filenames anonymous` (after `transactions`, when there is one): the files that are made from now on get names of 16 random characters
   (section 3.4). Without the line they are named after the table and the index.
-- `archivemin N` (after `filenames`, when it has been set): the least size in MB of a table for a rule of the archive to move rows from it (`docs/archiving.md`, section 7.2; 50 when there is no such line).
+- `defaultstorage disk` (after `filenames`, when it has been set): the tables that are made get their rows on disk (`docs/disk-rows.md`,
+  section 6); `ALTER DATABASE d SET STORAGE DISK | MEMORY` sets it and writes every table again.
+- `archivemin N` (after `defaultstorage`, when it has been set): the least size in MB of a table for a rule of the archive to move rows from it (`docs/archiving.md`, section 7.2; 50 when there is no such line).
 - `lookup NAME value|position blank|noblank text|int|real [shared|ordinary]`: a lookup list (README, "Lookup lists"), and one line
   `item S D N VALUE` for each of its values in the order of their positions. The three numbers are the ids of the context of the
   value (all 0 for a value of every context), and the rest of the line, after one space, is the value as text with its spaces. A

@@ -141,6 +141,11 @@ stop at any moment leaves the table whole in one form or the other.
   no more memory than it frees.
 - **To memory:** the rows are packed in memory and the new file is written; the memory limit is looked at first against
   the size of the file, since every row will be in memory.
+- **A whole database:** `ALTER DATABASE d SET STORAGE DISK | MEMORY` does it for every table, one at a time (each is safe by
+  itself, as for `SET FILE NAMES`), and the tables that are made later are made so: the catalog has a line `defaultstorage disk`
+  before its tables. It is refused while a transaction is open in the database, and for MEMORY the memory limit is looked at first
+  against the files of the tables that are on disk. It says how many tables were written again. A table can be put back by
+  itself with `ALTER TABLE` whatever the database says.
 - **Nothing to do** if the table is as it is asked to be.
 - `ADD COLUMN`, `DROP COLUMN`, `MOVE COLUMN`, `RENAME FILE` and `SET FILE NAMES` for a table on disk write the new file in the same
   form, a piece at a time, and map it: the table stays on disk, and no second copy of the rows is made in memory.
@@ -198,7 +203,7 @@ stop at any moment leaves the table whole in one form or the other.
 
 - **Choosing the tables by the program** (a table that is not read for a while goes to disk by itself, or the tables that do not fit
   under `memory-limit`). The choice is a person's.
-- **`CREATE TABLE ... STORAGE DISK`.** A table is made, and then put on disk.
+- **`CREATE TABLE ... STORAGE DISK`.** A table is made so by the setting of its database, or put on disk after.
 - **A file that is bigger than the address space** of the process, and a mapping that is made in pieces to cover one.
 - **Reading a row without a mapping** (`pread`), for a system that cannot map the file.
 - **Compaction while the database is open**, as for every table (`docs/storage.md`, section 11): a table on disk that is changed
