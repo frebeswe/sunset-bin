@@ -609,6 +609,7 @@ SHOW LOCKS [table];                           -- vem som håller vad, och hur l�
       <li>Ett lås som hållits i mer än fem minuter tas tillbaka när någon annan vill ha cellen, och sessionen som förlorade det får <code>lock_lost</code>.</li>
       <li>Det interaktiva skalet mot en datakatalog har ingen session, så <code>LOCK</code> ger ett fel där. Detaljerna finns i <a href="remote.md">remote.md</a>.</li>
     </ul>
+      <p><strong>Serverns logg.</strong> <code>SELECT id, ms, sql FROM $log WHERE ms &gt; 500 ORDER BY id DESC LIMIT 20;</code> läser serverns senaste anrop, äldst först, alla oavsett vad <code>log-min-ms</code> säger (bara administratören): <code>id</code>, <code>time</code>, <code>peer</code>, <code>session</code>, <code>method</code>, <code>path</code>, <code>status</code>, <code>ms</code>, <code>kind</code>, <code>code</code>, <code>token</code>, <code>context</code>, <code>client</code> och <code>sql</code> (början av satsen). <code>log-buffer</code> (5000, högst 100000, 0 för inga) säger hur många som sparas; de ligger i minnet och försvinner när servern startar om. I Sunset Studio visar fliken <em>Log</em> dem.</p>
       <p><strong>Gränser i en server.</strong> <code>SET SERVER 'lock-timeout' = 10;</code> (sekunder; även <code>lock-timeout-max</code>, <code>hold-limit</code>, <code>lock-warn</code> och <code>transaction-timeout</code>, samt <code>group-commit-ms</code> för disken) ändras direkt och sparas i <code>server.conf</code>.</p>
   </section>
 

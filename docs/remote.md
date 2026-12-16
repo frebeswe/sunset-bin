@@ -335,7 +335,7 @@ answer of rows says its characters: `{"format": "csv", "csv_delimiter": ";", "cs
 
 All of them but the header size and the expression depth are options of `sunset serve` and settings (`--max-rows`,
 `--max-answer`, `--max-body`, `--statement-timeout`, `--header-timeout`, `--idle-timeout`, `--session-timeout`,
-`--lock-timeout`, `--lock-timeout-max`, `--hold-limit`, `--lock-warn`, `--log-min-ms`,
+`--lock-timeout`, `--lock-timeout-max`, `--hold-limit`, `--lock-warn`, `--log-min-ms`, `--log-sql-ms`, `--log-buffer`,
 `--transaction-timeout`, `--max-connections`, `--max-per-address`,
 `--max-sessions`, `--memory-limit`, `--max-pending-answers`), and so are the three of the queue (`--queue-keep`,
 `--queue-keep-failed`, `--queue-max-run`: `docs/queue.md`, section 5). Chunked request bodies are not supported (`411`);
@@ -643,7 +643,22 @@ Without scanners nothing changes. Use at most the cores of the computer minus th
   `localStorage`).
 - **Logging.** One line for each request, on standard error or in a file: the time, the client address, the session, the token id,
   the context, the registered client, the kind of statement, its duration and its outcome. Never a token and never the values of
-  parameters. A lock that is held for `lock-warn` seconds (10 by default, 0 for never) is written once as
+  parameters. **`log-sql-ms`** (0 by default, which is never; changed while the server runs) adds the start of the statement itself,
+  as ` sql="SELECT ..."`, to the line of a request that took at least that many milliseconds: one line (white space made one space,
+  `"` and `\` with a backslash before them), at most about 200 bytes and then `...`. It is for finding out which statement it is that
+  is slow when `log-min-ms` shows that one is: `POST /v1/execute 200 1295ms SELECT ... sql="SELECT ... FROM candles WHERE ..."`. The
+  text is what the client sent, and a statement can hold values that are not for everyone who reads the log (parameters, sent
+  apart from the text with `?`, never are), so it is off until someone turns it on, and only a request that is slow enough has it (a quick one that
+  failed has not). **`log-buffer`** (5000 by default, at most 100 000, 0 for none; changed while the server runs) keeps the last requests
+  in memory too, **all of them**, whatever `log-min-ms` says, and the administrator reads them as a table, in the shell and in Sunset
+  Studio (the tab *Log*): `SELECT id, time, ms, kind, code, sql FROM $log WHERE ms > 500 ORDER BY id DESC LIMIT 20`. The columns are `id` (a
+  number that goes up with every request, so a client can ask for `id > 1234` to read only what is new), `time`, `peer`, `session`,
+  `method`, `path`, `status`, `ms`, `kind`, `code`, `token`, `context`, `client` and `sql`; what a request did not have is NULL, and
+  `DESCRIBE $log` lists them. Unlike the file, the buffer has the statement of every request (the start of it, as `log-sql-ms` writes
+  it), which is why only the administrator (a viewer too) may read it: a token of a context gets `forbidden`. It is in the memory of
+  the server, about 700 bytes a request (3.5 MB for 5 000; `memory-limit` does not count it), and is gone when the server restarts: the
+  file, or the journal, is what stays. `$log` is a table of the server and not of a database: it needs no `USE`, and it is read with a plain
+  `SELECT` (with `WHERE`, `GROUP BY`, `ORDER BY` and `LIMIT`; not joined, not written). A lock that is held for `lock-warn` seconds (10 by default, 0 for never) is written once as
   `lock held: product(row 3).price held for 12 s by session 7 (client agent)`, and `lock held in a transaction` if the session has a
   transaction: whoever waits for a cell can then be told what holds it, afterwards too. A lock that is renewed is written again
   after another `lock-warn` seconds. **`log-min-ms`** (0 by default, changed while the server runs) keeps the log of a busy server
