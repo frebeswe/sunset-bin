@@ -543,6 +543,11 @@ memory-limit = 4096     # the rows and indexes may take 4 GiB; a statement that 
   case: there is no cache to size. The limit gives a clear error that the client sees and the administrator can act on, instead of
   a server that is killed in the middle of a write. Set it a little below the memory that the server may use, and leave room for
   what is not counted (`other` in `SHOW MEMORY`).
+- **A table on disk** (`ALTER TABLE t SET STORAGE DISK`, `docs/disk-rows.md`) counts only its list of rows, the rows that are not
+  mapped yet and its indexes: its rows are read from its file, which the operating system keeps in memory as it needs, and that is not
+  counted. The table has a row of kind `disk` in `SHOW MEMORY` with the size of its file, which is not in the total. `resident` of
+  the process does include the pages of the file that have been read, since the system counts a mapped file as the process's; they
+  are given back when something else needs them.
 - **`SHOW MEMORY` has `mb` as well as `bytes`**: the same figure in megabytes (MiB), to three decimals. It is the RAM. With a
   database selected in the session only that database is told (with the process, the answers, the limit and `other`), and with
   none selected every open database is. `SHOW MEMORY TABLES` and `SHOW MEMORY INDEXES` give only those rows of the database or

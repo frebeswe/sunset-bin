@@ -13,7 +13,9 @@ journal that makes a transaction lasting is described in `docs/transactions.md`,
 A database is held **in memory** while it is open: every row of every table, and every index. The files are what survives. (The
 rows of a stored table are kept packed, one block of memory for the values of a row, and an index keeps the texts of its keys once:
 `src/rowpack.c` and `src/strpool.c`. On a table of a million rows with ten columns and two indexes that is 330 MB, where the
-values as plain `Value`s with an allocation for each text took 575 MB.) The design follows from that:
+values as plain `Value`s with an allocation for each text took 575 MB.) A table can instead keep its rows in its file, which
+is mapped into memory (`docs/disk-rows.md`): only the list of its rows and its indexes are held then. The design follows from
+that:
 
 - **Nothing that was answered is lost.** A statement that changes rows is written to its table file and synced before it is
   answered. A server that is killed (`kill -9`, the task manager) loses nothing that a client was told had worked.
@@ -112,7 +114,8 @@ view cheap SELECT id FROM products WHERE price < 10
 ```
 
 - `table NAME [FILE]`: the table, and the name of its file without `.tbl` when that is not the name of the table (section 7). A
-  line `shared` right after it makes the table shared (`docs/contexts.md`, section 8).
+  line `shared` right after it makes the table shared (`docs/contexts.md`, section 8), and a line `storage disk` makes it a table
+  that has its rows in its file (`docs/disk-rows.md`).
 - `col NAME TYPE [pk] [notnull] [default TEXT]`: a column. The type is `int`, `real`, `text`, `date` or `char(n)`. `default` runs
   to the end of the line, which is the text of the default expression (README, "DEFAULT"). The flags are `pk` and `notnull`.
 - `onupdate TEXT` after a `col`: the `ON UPDATE` rule of that column. `list NAME`: the lookup list of that column.
@@ -241,7 +244,7 @@ directory that it opens.
 A heap file: a header, then records in the order in which they were added.
 
 ```
-header (12 bytes): "SNTB"  u32 version (= 2)  u32 number of columns
+header (12 bytes): "SNTB"  u32 version (= 2, or 3 for a table on disk)  u32 number of columns
 record:            u8 live (1) / dead (0)
                    u32 length of the payload
                    payload: u64 rowid, u32 system, u32 domain, u32 namespace (the stamp of the row:
@@ -249,7 +252,8 @@ record:            u8 live (1) / dead (0)
 value:             u8 tag  0 = NULL
                            1 = INT   + i64 (8 bytes)
                            2 = REAL  + f64 (8 bytes, the bits)
-                           3 = TEXT  + u32 length + bytes (UTF-8, no terminating NUL)
+                           3 = TEXT  + u32 length + bytes (UTF-8, no terminating NUL; in a file of
+                                       version 3 one NUL byte follows, which the length does not count)
                            4 = DATE  + i64 microseconds since 1970-01-01T00:00:00Z (8 bytes)
 ```
 
@@ -447,7 +451,8 @@ each restart (section 12).
 - Giving the files another name without writing a table again (a hard link or a rename, which a crash can leave half done).
 - Names of files that are chosen for a whole database in another way than 16 random characters.
 - Hiding the journal of a transaction that is being committed (`journal`): it is in the directory for the moment of a COMMIT only.
-- Databases larger than memory, and tables that are read from the file when they are needed.
+- Databases larger than memory: a table can be read from its file (`docs/disk-rows.md`), but the list of its rows and its
+  indexes are in memory.
 - Compaction while the database is open, or by statement; it happens when a database is closed.
 - Saving an index file as the data changes.
 
@@ -465,6 +470,7 @@ each restart (section 12).
   a restart, the file that a person named), `SET CATALOG FORMAT` with contexts, lists, views and the level of transactions, a catalog that
   is damaged, a database that is not open, and what a database that is made gets from the settings, also the demo. `tests/test_backup.c`
   backs up and restores such a database and `tests/test_queue.c` runs the queue of one; `tests/test_serve.c` changes the settings.
+- `tests/test_diskrows.c` and `tests/test_rowfile.c` test the tables on disk (`docs/disk-rows.md`, section 11).
 - `tests/test_index.c` tests the index in memory and its file: random changes against a model, a bulk build and a save and load
   (`test_bulk_and_file`), duplicates, and the order of row ids.
 - `tests/test_transactions.c` has a process that dies right after its journal is written, and checks that opening finishes it.
@@ -472,5 +478,5 @@ each restart (section 12).
   insert rows, add to counters, and make, fill and drop tables; after each restart every answered row must be there, no row that was
   not sent, every counter between what was answered and that plus the one request each client had on its way, every table readable and
   no locks left. Further runs kill a server that moves rows between contexts with `MOVE`, one that makes contexts, one that moves money
-  between accounts in transactions, and servers with I/O threads, group commit and read threads.
+  between accounts in transactions, and servers with I/O threads, group commit and read threads, and one in which the tables that are checked keep their rows on disk.
 - The fuzz test (`make test`, `make fuzz`) damages input to the SQL parser and engine and checks that the files still load after a run.

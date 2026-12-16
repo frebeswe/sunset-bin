@@ -105,6 +105,7 @@ undone, and the catalog is the commit point (`docs/storage.md`, section 7).
 | `SET LIST`, `DROP LIST` | the lookup list of the column; the rows are not touched | instant | no |
 | `ADD FOREIGN KEY`, `DROP FOREIGN KEY` | a foreign key and its index | instant (`ADD` reads the rows to check them) | no |
 | `SET SHARED`, `SET NOT SHARED` | the kind of the table | instant (the rules are looked at first) | no |
+| `SET STORAGE DISK`, `SET STORAGE MEMORY` | where the rows are held: read from the file, or in memory (`docs/disk-rows.md`) | the table is written again | no |
 
 A change that moves cells (a column added in the middle, dropped or moved) changes the **numbers** of the columns after it, and a cell lock names a
 cell by its number, so it waits like `DROP TABLE` until no other session holds a lock in the table, and the locks of the session that runs it end.
