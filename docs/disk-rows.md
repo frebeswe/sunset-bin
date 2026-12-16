@@ -17,8 +17,8 @@ with many small rows (those are packed: `src/rowpack.c`) but the ones with large
 A **table on disk** has its rows only in its file. The file is mapped into memory, read only, and a row is a place in the
 mapping: reading a value is reading the bytes where they lie. The operating system decides what of the file is in memory, so a
 row that is not read takes no memory and a row that is read often stays in the cache of the system. What stays in memory is the
-list of the rows (40 bytes for each), the index of the contexts (24 bytes for each) and the indexes: everything that finds a row, nothing that is in
-it.
+list of the rows (40 bytes for each) and the index of the contexts (24 bytes for each): what finds a row, nothing that is in it. The indexes
+of the table are on disk too (`docs/disk-indexes.md`).
 
 It is chosen for each table, by a statement, and can be undone:
 
@@ -208,8 +208,8 @@ stop at any moment leaves the table whole in one form or the other.
 - **Reading a row without a mapping** (`pread`), for a system that cannot map the file.
 - **Compaction while the database is open**, as for every table (`docs/storage.md`, section 11): a table on disk that is changed
   a lot has a file with dead records until it is closed.
-- **Indexes on disk.** The indexes are in memory as ever (`docs/planner.md`, section 3): a table with a large index is not helped
-  by this, and a large text in a key is kept once in the index.
+- **The list of the rows and the index of the contexts on disk.** The indexes are on disk with the table (`docs/disk-indexes.md`), but the
+  list of the rows and the index of the contexts, which find a row, are in memory as ever.
 - **Telling the system what will be read** (`madvise`), for a scan or for a row that is read soon.
 
 ## 11. Tests

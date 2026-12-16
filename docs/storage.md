@@ -324,6 +324,12 @@ entries: u32 system, u32 domain, u32 namespace (the context of the row),
 Building an index costs a sort of the rows, so a very large table with several indexes opens more slowly after a crash than after a
 clean close.
 
+**The index file of a table on disk** is another file under the same name, of version 4 (`docs/disk-indexes.md`): the blocks of the
+index in memory, in a file that is mapped and changed in place, so that the entries are not in memory. It is a cache in the same way: a
+header says whether it was closed after the last change and with which stamp of the table file, and a file that was not closed, or
+whose stamp is not the table's, or that is of the other version, is built again. A table in memory has an index file of version 3
+as above, and a table on disk one of version 4; `SET STORAGE` writes each in the form that the table gets.
+
 ## 6. Writing
 
 ### 6.1 A statement that changes rows

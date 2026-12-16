@@ -544,8 +544,9 @@ memory-limit = 4096     # the rows and indexes may take 4 GiB; a statement that 
   a server that is killed in the middle of a write. Set it a little below the memory that the server may use, and leave room for
   what is not counted (`other` in `SHOW MEMORY`).
 - **A table on disk** (`ALTER TABLE t SET STORAGE DISK`, `docs/disk-rows.md`) counts only its list of rows, the rows that are not
-  mapped yet and its indexes: its rows are read from its file, which the operating system keeps in memory as it needs, and that is not
-  counted. The table has a row of kind `disk` in `SHOW MEMORY` with the size of its file, which is not in the total. `resident` of
+  mapped yet and the lists of the blocks of its indexes (`docs/disk-indexes.md`): its rows and the entries of its indexes are read from
+  their files, which the operating system keeps in memory as it needs, and that is not counted. The table has a row of kind `disk`
+  in `SHOW MEMORY` with the size of its file, and each index one with the size of its file; they are not in the total. `resident` of
   the process does include the pages of the file that have been read, since the system counts a mapped file as the process's; they
   are given back when something else needs them.
 - **`SHOW MEMORY` has `mb` as well as `bytes`**: the same figure in megabytes (MiB), to three decimals. It is the RAM. With a
