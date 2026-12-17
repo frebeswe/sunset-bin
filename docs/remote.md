@@ -388,7 +388,9 @@ SET SERVER 'max-connections' = 128;
 
 `SHOW SERVER SETTINGS` is the table of `--show-config` from the running server: the name, the value, the unit, the source
 (`default`, `server.conf`, `flag` or `online`) and whether the setting can be changed while the server runs (`online`) or
-needs a restart (`restart`), with a line about it, which the `table` format breaks after at most 50 characters. It also
+needs a restart (`restart`), what the next start will use if `server.conf` now says another value than the one in force (`pending`;
+empty when it is the same, and when a flag decides), with a line about it, which the `table` format breaks after at most 50
+characters. The rows are in the order of the names. It also
 has two rows that are not settings and cannot be changed (`fixed`): `cores`, and `started`, the time the server started (UTC; a `RESTART` is a start). A shell that has the data directory itself, with no server, has no `started`.
 
 `SET SERVER 'name' = value` (the name in quotes, as names have dashes; the value a number, a word or text in quotes) is checked
@@ -397,7 +399,8 @@ like a line of the file, and then:
 - the **limits** (section 5.4, and `group-commit-ms`) change **at once**, for the next connection and statement, and the line of
   the setting in `server.conf` is changed too (in place; the rest of the file and its comments are kept, and the file is made if
   it is not there), so that what runs and what the file says agree; the log has a line about the change;
-- `cpu-affinity`, `cpu-priority`, `io-threads` and `read-threads` are set when the server starts and need a restart;
+- `cpu-affinity`, `cpu-priority`, `io-threads` and `read-threads` are set when the server starts: the value is saved in the file
+  and is **pending** until a restart (see the setting below);
 - **`backup-dir`** changes at once too, and the backups of the old directory are moved to the new one (`docs/backup.md`, section
   4.1): by renaming, all or none, on the same file system, not while a backup is made, and not if a flag gave it;
 - **`anonymous-files`** and **`binary-catalog`** change at once as well, and the next `CREATE DATABASE` follows them: its table and index
@@ -405,9 +408,12 @@ like a line of the file, and then:
   is there is not changed; `ALTER DATABASE ... SET FILE NAMES` and `SET CATALOG FORMAT` do that. The flags are `--anonymous-files`
   and `--binary-catalog`;
 - the settings that decide where and how the server is reached, who may do what or where files are written (`listen`, `tls-cert`,
-  `tls-key`, `log`, `insecure-http`, `allow-shutdown`, `require-client`, `queue`) are **refused** while the server runs, with a message that says to change
-  the file and restart: a prompt that can be reached over a network must not be able to open the server to the network or
-  switch off encryption;
+  `tls-key`, `log`, `insecure-http`, `allow-shutdown`, `require-client`, `queue`), and the four above, are read when the server
+  starts, so **only the file changes**: the answer says that the value takes effect when the server is restarted, nothing that is in
+  force changes, and `SHOW SERVER SETTINGS` has the value in the column `pending` until the server has started again (also for a line
+  that was changed in the file by hand). A value that would stop the server from starting is refused and not saved, since nobody
+  could reach the server to put it right: an address that is not one, `require-client` without TLS, an address on the network
+  without TLS or `insecure-http`, and an `insecure-http` where the data directory has a certificate;
 - a setting that the server was started with a **flag** for is changed and saved too, but the flag wins again after a restart,
   and the answer says so;
 - the lock timeout cannot be longer than `lock-timeout-max`.
@@ -896,9 +902,10 @@ its requests go one after the other, since a session may have one request in fli
   buttons; a client of a context is told that backups are the administrator's, and a server without `backup-dir` says so
   (`docs/backup.md`, section 5.2).
 - **The Server tab** is `SHOW SERVER SETTINGS` as a table, with when the server started and how long it has run (`started` and
-  `uptime_seconds` of `GET /v1/health`, so they are the server's own clock). A setting marked `online` has a box and a **Set**
-  button: `SET SERVER`, which checks the value (what it refuses is said above the table), takes effect at once and is saved in
-  `server.conf`; the others are shown and changed in the file (section 5.5). **Restart server** asks once and then sends `RESTART`; the
+  `uptime_seconds` of `GET /v1/health`, so they are the server's own clock). The rows are in the order of the names. A setting has a box
+  and a **Set** button: `SET SERVER`, which checks the value (what it refuses is said above the table). An `online` setting takes effect
+  at once and is saved in `server.conf`. A `restart` setting is saved only, and its row is marked **pending**, with the value that
+  waits and the one in force, and the **Restart server** button is coloured, until the server has started again (section 5.5). **Restart server** asks once and then sends `RESTART`; the
   page waits until the server has started again, opens a new session and reads the settings again. The button is off if the server
   runs with `allow-shutdown = no`, and says so. Only the administrator has the tab; anyone else is told that it is the
   administrator's.
