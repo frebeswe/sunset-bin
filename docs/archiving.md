@@ -428,7 +428,7 @@ that it takes rows from, which is the moment that each row is gone.
   bytes of the segments in its own columns (`archive_mb`, `archive_blk`), apart from the tables. `memory-limit` does not see an
   archived row, and `INCLUDING ARCHIVE` counts what a statement collects.
 - **`SHOW ARCHIVE [table]`** gives each segment: rows, rows purged, blocks, bytes on disk, the lowest and highest rowid, its
-  state and `raw_bytes`, what its blocks of rows would take if none were compressed. `SHOW TABLE t -i` says how many rows the archive of a table holds, in how many segments and how many bytes, and the rule
+  state and `raw_bytes`, what its blocks of rows would take if none were compressed. `SHOW TABLE t -i` says how many rows the archive of a table holds, in how many segments and how many bytes, where the table keeps its rows (`storage`: `memory` or `disk`, section 1.1) and what the archive does with it (`archive_rule`: its own rule, that of the database, `off` or `none`, and "left alone: smaller than the minimum size" for a rule that skips the table), and the rule
   is the job `archive_<table>` (or `archive_database`) of `SHOW QUEUES`.
 - **Transactions.** A transaction reads the live rows as it does now, and the archive as committed (it is never changed by
   another session while it is read, apart from a merge, which does not change what a reader sees). `ARCHIVE`, `UNARCHIVE`
