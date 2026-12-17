@@ -883,9 +883,10 @@ its requests go one after the other, since a session may have one request in fli
 - **The Queues tab** has the jobs of the database, with the seconds that the last run took, Run, Pause or Resume and Cancel,
   their statements and latest runs, and **Create the queue** and **+ New job** (`docs/queue.md`, section 7).
 - **The Info tab** is what the server knows of the chosen database, in groups, read again every 30 seconds while it is shown:
-  **Database** (name, path, the server, version, computer, level of transactions, context, the minimum size of the archive),
+  **Database** (name, path, the server, version, computer, level of transactions, context),
   **Size** (on disk with the blocks and the block size, for tables, indexes and archive; live, which is what rows and indexes take in
-  memory, and with how many rows; archived rows, segments and bytes, also before compressing), **Contents** (tables, indexes,
+  memory, and with how many rows; the rows that are kept on disk; archived rows, segments and bytes, also before compressing),
+  **Archive** (the rule of the database, the rule of each table that has one, and the minimum size), **Contents** (tables, indexes,
   foreign keys, lists, views and contexts: not the tables of the system), **Backups** (the last one of the database, its time, how long
   it took and its size), **Queue** (jobs, next and last run with its seconds) and the **tokens that reach the database**: their
   number, name, kind, database, contexts, expiry and whether they are valid (`GET /v1/tokens`, the administrator and the issuers). It is made of
