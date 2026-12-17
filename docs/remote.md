@@ -833,7 +833,7 @@ its requests go one after the other, since a session may have one request in fli
   width that is left, with **Help** and the **Shell** (the command line of sunset in the page) as palettes on the right, open when the window is at least
   1 100 px wide; **Trace** (the statements that the page sends) takes the place of the Shell when it is opened. The header shows the
   context and the computer of the server with its platform (`malta · Linux`; the name of the page address alone can be a tunnel).
-- **Inside the frame** come the database, the transactions and the context, then five tabs: **Statement**, **Job queue**, **Info**, **Locks** and **Backups**.
+- **Inside the frame** come the database, the transactions and the context, then seven tabs: **Statement**, **Job queue**, **Locks**, **Backups**, **Log**, **Database info** and **Server settings**. The chooser of the database has the names only (the level of the transactions of a database is under **Database info**).
   An error from the row above them goes to the Statement tab, where it is shown.
 - **The Statement tab** has the groups **Tables**, **Lists** and **Views**, each with its chips and its `+ New table`,
   `+ New list` or `+ New view`, and the box **Join on click**. A click on a chip chooses it and writes a `SELECT` of it in the SQL editor;
@@ -888,7 +888,7 @@ its requests go one after the other, since a session may have one request in fli
   as a background request that does not stop the page from being used. Both happen only while the tab is shown.
 - **The Job queue tab** has the jobs of the database, with the seconds that the last run took, Run, Pause or Resume and Cancel,
   their statements and latest runs, and **Create the queue** and **+ New job** (`docs/queue.md`, section 7).
-- **The Info tab** is what the server knows of the chosen database, in groups, read again every 30 seconds while it is shown:
+- **The Database info tab** is what the server knows of the chosen database, in groups, read again every 30 seconds while it is shown:
   **Database** (name, path, the server, version, computer, level of transactions, context),
   **Size** (on disk with the blocks and the block size, for tables, indexes and archive; live, which is what rows and indexes take in
   memory, and with how many rows; the rows that are kept on disk; archived rows, segments and bytes, also before compressing),

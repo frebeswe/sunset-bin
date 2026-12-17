@@ -156,7 +156,7 @@ the files are removed. A copy that was not open before the statement is closed a
 
 The administrator has a form in four places (`docs/studio.md`): in the structure of a table, **Copy table** with a name for the
 copy (empty: the name that the statement makes up, shown in the field), the database it goes to (**Copy to**, shown when there is another
-database) and **Without data**; and under the **Info** tab of a
+database) and **Without data**; and under the **Database info** tab of a
 database, **Copy database** with a name. Each sends the statement, shows what the server answers (or why it refuses) and reads the
 list of tables, or of databases, again. The editor of a view has **Copy** beside Rename (the new name field is the name of the copy, empty: made up), and
 the editor of a list has **Copy**. None of these is shown to a client of a context, and the two of a database are not shown
