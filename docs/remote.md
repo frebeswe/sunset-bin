@@ -654,10 +654,12 @@ Without scanners nothing changes. Use at most the cores of the computer minus th
   Studio (the tab *Log*): `SELECT id, time, ms, kind, code, sql FROM $log WHERE ms > 500 ORDER BY id DESC LIMIT 20`. The columns are `id` (a
   number that goes up with every request, so a client can ask for `id > 1234` to read only what is new), `time`, `peer`, `session`,
   `method`, `path`, `status`, `ms`, `kind`, `code`, `token`, `context`, `client` and `sql`; what a request did not have is NULL, and
-  `DESCRIBE $log` lists them. Unlike the file, the buffer has the statement of every request (the start of it, as `log-sql-ms` writes
-  it), which is why only the administrator (a viewer too) may read it: a token of a context gets `forbidden`. It is in the memory of
-  the server, about 700 bytes a request (3.5 MB for 5 000; `memory-limit` does not count it), and is gone when the server restarts: the
-  file, or the journal, is what stays. `$log` is a table of the server and not of a database: it needs no `USE`, and it is read with a plain
+  `DESCRIBE $log` lists them. Unlike the file, the buffer has the statement of every request, **whole** as the client sent it (white
+  space and all; at most 4096 bytes, and then `...`), which is why only the administrator (a viewer too) may read it: a token of a
+  context gets `forbidden`. It is in the memory of the server, about 330 bytes a request and the text of its statement, with the text
+  of all of them at most 32 MB (the oldest requests go first when it is more; `memory-limit` does not count it), and is gone when
+  the server restarts: the file, or the journal, is what stays. In the tab *Log* of Sunset Studio a double-click on a row (or Enter on
+  it) opens a window with everything the buffer has about the request, and the statement whole in a larger box that can be copied. `$log` is a table of the server and not of a database: it needs no `USE`, and it is read with a plain
   `SELECT` (with `WHERE`, `GROUP BY`, `ORDER BY` and `LIMIT`; not joined, not written). A lock that is held for `lock-warn` seconds (10 by default, 0 for never) is written once as
   `lock held: product(row 3).price held for 12 s by session 7 (client agent)`, and `lock held in a transaction` if the session has a
   transaction: whoever waits for a cell can then be told what holds it, afterwards too. A lock that is renewed is written again

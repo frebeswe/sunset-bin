@@ -181,7 +181,11 @@ The archive is a source of rows that the statement reads beside the live rows, w
   a row is left out of the count, as its blocks hold rows that are not there). `ORDER BY id DESC LIMIT 10` and `ORDER BY id LIMIT
   10` over a million rows take 0.5 ms and 0.6 ms (250 ms and 520 ms when the column is nullable or there is a `WHERE`: every block
   is read). A column whose values do not follow the order of the rows has blocks that all overlap, and then every block is read.
-  An expression in the `ORDER BY` reads and holds all.
+  An expression in the `ORDER BY` reads and holds all. The live rows of such a statement (`INCLUDING ARCHIVE`) are not all copied
+  first: with a `LIMIT` and an `ORDER BY` of plain columns the live part is read through the order of an index when there is one
+  (`ORDER BY seq DESC LIMIT 1` reads one entry), and otherwise the best offset-plus-limit rows of it are kept as they are found, and a
+  `LIMIT` with no `ORDER BY` stops at the rows it needs. Only the rows that can be in the answer are copied, which for a table of 150 000
+  rows of 15 KB was 2.3 GB for each such statement.
 - **A scan that is not grouped keeps its rows:** a statement that selects the rows themselves (with no `LIMIT`, or with an `ORDER BY` that is not of plain columns), or
   that joins, holds the rows that meet its condition, and a statement that keeps many of them is refused by `memory-limit`.
 - **What has to be held is limited as now:** `max-rows`, `max-answer`, `statement-timeout` and `memory-limit` apply to what a

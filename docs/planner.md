@@ -220,6 +220,16 @@ table of a million rows, where it was 23 ms. It is used when the constants have 
 Any other part of the condition (`AND name = 'a'`, `OR`) reads the rows. The same test lets a range that is exactly the condition skip the
 second test of each row.
 
+### 5.7.1 MIN and MAX from the index
+
+`SELECT MIN(c)` and `SELECT MAX(c)` (the one item, no `GROUP BY`, `HAVING`, `DISTINCT`, `ORDER BY`, `LIMIT`, join, set operation or
+`INCLUDING ARCHIVE`) of a column that is `NOT NULL` and `INT` or `DATE` read the first or the last entry of the range instead of every
+row, when either the statement has no `WHERE` and an index on that column alone, or the condition is exactly (`plan_is_exact`) equalities
+on the columns of an index before the column, which is the last one of the index: `MAX(timestamp) WHERE market = 'BTC-EUR' AND interval =
+'1m'` over an index on (market, interval, timestamp). The entries of each context that is seen are searched, and the best of them is the
+answer; no row matches gives `NULL`. A nullable column is left out (its NULL rows are in the index, and the aggregate skips them), as are
+`TEXT` and `REAL` (the order of the index is not always the order of the values).
+
 ### 5.8 A page in the order of an index
 
 `ORDER BY` one column that is NOT NULL and has an index of its own, with a `LIMIT`, reads the index in order and stops after `OFFSET + LIMIT`
@@ -304,6 +314,7 @@ divided among threads (`docs/parallel-scans.md`, section 5.6).
 | A wide range | read in order when it holds more than a quarter of the table | finding each row by its id costs more than reading all of them |
 | `LIMIT` | uses the order of the entries when they are in row order, tries a short scan first when the range is wide, and gives up after a budget | the cost is then the rows given, and a rare condition cannot make it cost more than the plain way |
 | `COUNT(*)` | counted from the positions when the index is exactly the condition | no row is read; the cases where the range could take a row that the condition rejects are left out |
+| `MIN` and `MAX` of a column | the first or last entry of the range, for a `NOT NULL` `INT` or `DATE` column and a condition that is exactly the index | 170 ms for the newest timestamp of a market became a lookup; any other shape is read as before |
 | `ORDER BY` with `LIMIT` | walks an index on that column alone when the column is NOT NULL and the statement sees one context | the cost is the page, and the order of equal keys is the one the sort gives |
 | What a row id means | never reused, so a row is found by a short search from where its id puts it | an entry needs no place, and a delete does not renumber anything |
 | Deleting a row | moves the rows after it | holes would make every loop skip them |
