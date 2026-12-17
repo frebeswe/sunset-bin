@@ -203,7 +203,7 @@ HTTP/1.1 with JSON, implemented in sunset itself. TLS is described in section 7.
 | Request | Meaning |
 |---|---|
 | `GET /` | Sunset Studio (one page, built into the program). |
-| `GET /v1/health` | `{"status":"ok","version":"…","build":"build 0a8c345, last change …, built …","license":"Copyright (C) …\nLicense: …"}`. No token needed. |
+| `GET /v1/health` | `{"status":"ok","version":"…","build":"build 0a8c345, last change …, built …","started":"2026-12-17T10:58:54Z","uptime_seconds":3600,"license":"Copyright (C) …\nLicense: …"}`. No token needed. `started` (UTC) and `uptime_seconds` are the server's own: a `RESTART` is a start, so they begin again (the process id may not, on Linux). |
 | `POST /v1/sessions` | Log in. Body `{"client":"alice-laptop"}`. Answer `{"session":"…","expires_in":60,"context":"…","mode":"write","admin":true,"platform":"Linux","host":"malta"}`: `platform` is the operating system of the server (`Linux`, `Windows`) and `host` the name of its computer, which the shell and Sunset Studio show (the address that a client used can be a tunnel to another computer; the name says which one). `SHOW INFO` gives the same and more as a statement; the context fields are in `docs/contexts.md`, section 5. |
 | `DELETE /v1/sessions/{id}` | Log out; releases the locks of the session. |
 | `POST /v1/sessions/{id}/ping` | Keep the session alive. |
@@ -389,7 +389,7 @@ SET SERVER 'max-connections' = 128;
 `SHOW SERVER SETTINGS` is the table of `--show-config` from the running server: the name, the value, the unit, the source
 (`default`, `server.conf`, `flag` or `online`) and whether the setting can be changed while the server runs (`online`) or
 needs a restart (`restart`), with a line about it, which the `table` format breaks after at most 50 characters. It also
-has a row `cores`, which is not a setting.
+has two rows that are not settings and cannot be changed (`fixed`): `cores`, and `started`, the time the server started (UTC; a `RESTART` is a start). A shell that has the data directory itself, with no server, has no `started`.
 
 `SET SERVER 'name' = value` (the name in quotes, as names have dashes; the value a number, a word or text in quotes) is checked
 like a line of the file, and then:
@@ -675,8 +675,8 @@ Without scanners nothing changes. Use at most the cores of the computer minus th
   program file. On Linux the program takes the place of the process (`execv`: the same process id, so a service manager sees nothing), and
   it starts the file that is at the path of the running program now, which is the new one after an upgrade replaced it. On Windows a new
   `sunset.exe` is started with the same standard output and error, and the old one ends. The statement `RESTART` in `sunset --connect`
-  shows `RESTART`; the connection is lost, and the shell's next statement says so (a new session is made when the server is back, which
-  takes a second or two). A shell on a database with no server refuses it. If the program cannot be started again the server is gone
+  shows `RESTART` and the shell ends, as it does after `SHUTDOWN`: the session is gone with the process, and a new one is made by
+  starting the shell again (the server is back in a second or two). A shell on a database with no server refuses it. If the program cannot be started again the server is gone
   (the message is in the log, and the exit code is 1): a service that is set to restart on failure (`Restart=on-failure`) then starts it.
 - **What clients control** is checked: a database name is checked as an identifier (no path can be made of it), the SQL text and
   parameters are parsed with limits, the JSON and HTTP readers have size limits, and an answer has limits on rows and bytes.
@@ -782,7 +782,7 @@ client already has, so `format csv` needs no extra request.
 
 - `use name` sets the database that the client sends with every request, after it has checked that the database exists. The client
   also handles `UNUSE`, `DROP DATABASE` and `ALTER DATABASE ... RENAME TO` of the selected one (it goes on with the new name), and
-  `SHUTDOWN` (`RESTART` does not end the client: the server is back in a moment).
+  `SHUTDOWN` and `RESTART`, which end the client (the session is gone with the server).
 - The client opens a session when it starts and closes it with `quit`. A session that has ended is replaced, and the client says so,
   since the locks are gone; it enters its context again (`docs/contexts.md`, section 10). A connection that the server closed while it
   was quiet is opened again (`src/client.c`).
@@ -892,6 +892,13 @@ its requests go one after the other, since a session may have one request in fli
   that is there is never written over) and **Remove**, which asks twice (`DROP BACKUP`). A read-only token sees the list and has no
   buttons; a client of a context is told that backups are the administrator's, and a server without `backup-dir` says so
   (`docs/backup.md`, section 5.2).
+- **The Server tab** is `SHOW SERVER SETTINGS` as a table, with when the server started and how long it has run (`started` and
+  `uptime_seconds` of `GET /v1/health`, so they are the server's own clock). A setting marked `online` has a box and a **Set**
+  button: `SET SERVER`, which checks the value (what it refuses is said above the table), takes effect at once and is saved in
+  `server.conf`; the others are shown and changed in the file (section 5.5). **Restart server** asks once and then sends `RESTART`; the
+  page waits until the server has started again, opens a new session and reads the settings again. The button is off unless the server
+  runs with `allow-shutdown = yes`, and says so. Only the administrator has the tab; anyone else is told that it is the
+  administrator's.
 - **Formats.** The page asks for `format` `csv`, `json`, `jsonl`, `yaml` or `xml` and shows the text as it is. In the `table` format it
   asks for rows and draws its own table.
 - **Contexts and transactions** have their own parts: the breadcrumb and the Context dropdown (`docs/contexts.md`, section 10), and the
