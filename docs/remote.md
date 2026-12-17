@@ -668,8 +668,11 @@ Without scanners nothing changes. Use at most the cores of the computer minus th
   so that what is left is what there is a reason to look at. The other lines (a lock that is held, a setting that is changed, a
   backup that is made or fails) are written as before. What went well and quickly leaves no trace then, also a login or a token that was made: a server whose log is
   to show who did what keeps 0.
-- **Remote `SHUTDOWN` and `RESTART`** are refused unless `--allow-shutdown` is given, and then only for the administrator (not a viewer, not
-  a token of a context). `RESTART` is `SHUTDOWN` and then the program again: the server answers, closes every connection and database and
+- **Remote `SHUTDOWN` and `RESTART`** are for the administrator only (not a viewer, not a token of a context), and are refused if the
+  server runs with `--no-allow-shutdown` or `allow-shutdown = no`. The default is yes: the administrator's token already allows
+  everything in the databases (`DROP DATABASE` too), and a server whose administrator cannot restart it, to read `server.conf` again or
+  to run a new program file, has to be reached by hand each time. A server that is open to many administrators, or whose process is
+  not looked after by anything that starts it again after a `SHUTDOWN`, can switch it off. `RESTART` is `SHUTDOWN` and then the program again: the server answers, closes every connection and database and
   releases the lock and the port, and then starts `sunset serve` again with **the arguments it was started with** (`-d`, `--listen`, flags),
   reading `server.conf` again, so a setting that needs a restart (`listen`, `tls-cert`, `queue`, ...) takes effect, and so does a new
   program file. On Linux the program takes the place of the process (`execv`: the same process id, so a service manager sees nothing), and
@@ -896,8 +899,8 @@ its requests go one after the other, since a session may have one request in fli
   `uptime_seconds` of `GET /v1/health`, so they are the server's own clock). A setting marked `online` has a box and a **Set**
   button: `SET SERVER`, which checks the value (what it refuses is said above the table), takes effect at once and is saved in
   `server.conf`; the others are shown and changed in the file (section 5.5). **Restart server** asks once and then sends `RESTART`; the
-  page waits until the server has started again, opens a new session and reads the settings again. The button is off unless the server
-  runs with `allow-shutdown = yes`, and says so. Only the administrator has the tab; anyone else is told that it is the
+  page waits until the server has started again, opens a new session and reads the settings again. The button is off if the server
+  runs with `allow-shutdown = no`, and says so. Only the administrator has the tab; anyone else is told that it is the
   administrator's.
 - **Formats.** The page asks for `format` `csv`, `json`, `jsonl`, `yaml` or `xml` and shows the text as it is. In the `table` format it
   asks for rows and draws its own table.
