@@ -180,7 +180,12 @@ The archive is a source of rows that the statement reads beside the live rows, w
   a value that a row after it cannot be among the first rows for. A block with only such rows is not read (a segment that has lost
   a row is left out of the count, as its blocks hold rows that are not there). `ORDER BY id DESC LIMIT 10` and `ORDER BY id LIMIT
   10` over a million rows take 0.5 ms and 0.6 ms (250 ms and 520 ms when the column is nullable or there is a `WHERE`: every block
-  is read). A column whose values do not follow the order of the rows has blocks that all overlap, and then every block is read.
+  is read). A column whose values do not follow the order of the rows has blocks that all overlap, and then every block is read, unless
+  the live rows are enough to leave them out: with `INCLUDING ARCHIVE` and a column that is `NOT NULL`, the worst of the offset-plus-limit
+  best live rows that meet the condition is a value that no archive row after it can be among the first for, so a block that holds only
+  such rows is not read, with or without a `WHERE`. `SELECT seq FROM t INCLUDING ARCHIVE ORDER BY seq DESC LIMIT 1` over a table whose
+  archive is in the order of its primary key (a hash, so that every block has old and new `seq`) read the whole archive, 220 ms for 130 MB,
+  and reads none of it when the live rows are the newest.
   An expression in the `ORDER BY` reads and holds all. The live rows of such a statement (`INCLUDING ARCHIVE`) are not all copied
   first: with a `LIMIT` and an `ORDER BY` of plain columns the live part is read through the order of an index when there is one
   (`ORDER BY seq DESC LIMIT 1` reads one entry), and otherwise the best offset-plus-limit rows of it are kept as they are found, and a
