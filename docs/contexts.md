@@ -223,7 +223,7 @@ only takes on new customers should not hold it. An **issuer token** is for such 
 | Makes tokens | any (also issuers) | client tokens inside its ceiling | no |
 | Lists and revokes tokens | all | the ones it made | no |
 | Makes contexts | any | under its ceiling (it needs write there) | no |
-| Renames and drops contexts, DDL, databases, `SHUTDOWN` | yes | no | no |
+| Renames and drops contexts, DDL, databases, `SHUTDOWN`, `RESTART` | yes | no | no |
 
 The **ceiling** is the grants of the issuer: a token that it makes can have no more than they give. When a rule is broken
 the answer is `403 forbidden` with the reason, and nothing is made (`tokens_create`).
@@ -328,7 +328,7 @@ POST /v1/tokens     {"role": "viewer", "label": "studio", "database": "shop", "e
 - **What it may not do.** Everything that changes anything, and for that it gets `403 forbidden`, never `sql_error`: `INSERT`,
   `UPDATE`, `DELETE`, `MOVE` and `LOCK` (the context is in the read mode wherever it goes: "the context 'ALL' is read only"),
   every statement that changes the schema, the databases, the contexts, the lists or the views, and `SHOW SERVER SETTINGS` and
-  `SET SERVER`. It makes no tokens and reads none (`GET` and `POST /v1/tokens` are `403`), and `SHUTDOWN` stays refused
+  `SET SERVER`. It makes no tokens and reads none (`GET` and `POST /v1/tokens` are `403`), and `SHUTDOWN` and `RESTART` stay refused
   for clients.
 - **How it is made.** A session of a viewer is an administrator's with a flag (`ContextState.read_only`) that keeps the mode at
   read, and the engine refuses the statements of the administrator that are not for reading. The login says

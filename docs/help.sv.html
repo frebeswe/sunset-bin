@@ -364,7 +364,8 @@ UPDATE table [alias] SET col = expr [, col = expr]... [WHERE condition];
 DELETE FROM table [alias] [WHERE condition];
 
 EXPLAIN SELECT ...;   -- planen, inte raderna
-SHUTDOWN;             -- stäng databasen (en server kräver --allow-shutdown)</pre>
+SHUTDOWN;             -- stäng databasen (en server kräver --allow-shutdown)
+RESTART;              -- en server stannar och startar om (kräver --allow-shutdown)</pre>
     <ul>
       <li><code>INSERT</code> anger vilka kolumner den fyller i, de andra får <code>NULL</code>. <code>INSERT ... SELECT</code> kör hela <code>SELECT</code> först, så en tabell kan kopieras in i sig själv. Resultatet är <code>INSERT n</code>.</li>
       <li><code>UPDATE</code> räknar varje <code>SET</code> från radens gamla värden och kontrollerar unika index för alla rader tillsammans, så <code>UPDATE t SET id = id + 1</code> fungerar. Resultatet är <code>UPDATE n</code>.</li>

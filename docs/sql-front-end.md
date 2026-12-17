@@ -159,7 +159,7 @@ it to the planner; a sub-query whose answer is known before the rows are read is
 
 1. **Bind the parameters** (`stmt_bind_params`).
 2. **Find the context** the statement runs in, and for a statement that is only for the administrator (`admin_only`: the schema, the
-   databases, the contexts, `SET SERVER`, `SHUTDOWN`, the settings of transactions) refuse a session that is not one
+   databases, the contexts, `SET SERVER`, `SHUTDOWN`, `RESTART`, the settings of transactions) refuse a session that is not one
    (`docs/contexts.md`, section 6.4).
 3. **Look at the transaction** (`tx_before`: a change of the schema is refused while a transaction is open, `docs/transactions.md`,
    section 3).

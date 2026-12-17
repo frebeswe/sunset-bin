@@ -668,7 +668,16 @@ Without scanners nothing changes. Use at most the cores of the computer minus th
   so that what is left is what there is a reason to look at. The other lines (a lock that is held, a setting that is changed, a
   backup that is made or fails) are written as before. What went well and quickly leaves no trace then, also a login or a token that was made: a server whose log is
   to show who did what keeps 0.
-- **Remote `SHUTDOWN`** is refused unless `--allow-shutdown` is given.
+- **Remote `SHUTDOWN` and `RESTART`** are refused unless `--allow-shutdown` is given, and then only for the administrator (not a viewer, not
+  a token of a context). `RESTART` is `SHUTDOWN` and then the program again: the server answers, closes every connection and database and
+  releases the lock and the port, and then starts `sunset serve` again with **the arguments it was started with** (`-d`, `--listen`, flags),
+  reading `server.conf` again, so a setting that needs a restart (`listen`, `tls-cert`, `queue`, ...) takes effect, and so does a new
+  program file. On Linux the program takes the place of the process (`execv`: the same process id, so a service manager sees nothing), and
+  it starts the file that is at the path of the running program now, which is the new one after an upgrade replaced it. On Windows a new
+  `sunset.exe` is started with the same standard output and error, and the old one ends. The statement `RESTART` in `sunset --connect`
+  shows `RESTART`; the connection is lost, and the shell's next statement says so (a new session is made when the server is back, which
+  takes a second or two). A shell on a database with no server refuses it. If the program cannot be started again the server is gone
+  (the message is in the log, and the exit code is 1): a service that is set to restart on failure (`Restart=on-failure`) then starts it.
 - **What clients control** is checked: a database name is checked as an identifier (no path can be made of it), the SQL text and
   parameters are parsed with limits, the JSON and HTTP readers have size limits, and an answer has limits on rows and bytes.
 - **Not covered:** someone who has the administrator token, and denial of service by an authenticated client beyond the limits of
@@ -773,7 +782,7 @@ client already has, so `format csv` needs no extra request.
 
 - `use name` sets the database that the client sends with every request, after it has checked that the database exists. The client
   also handles `UNUSE`, `DROP DATABASE` and `ALTER DATABASE ... RENAME TO` of the selected one (it goes on with the new name), and
-  `SHUTDOWN`.
+  `SHUTDOWN` (`RESTART` does not end the client: the server is back in a moment).
 - The client opens a session when it starts and closes it with `quit`. A session that has ended is replaced, and the client says so,
   since the locks are gone; it enters its context again (`docs/contexts.md`, section 10). A connection that the server closed while it
   was quiet is opened again (`src/client.c`).

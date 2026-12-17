@@ -364,7 +364,8 @@ UPDATE table [alias] SET col = expr [, col = expr]... [WHERE condition];
 DELETE FROM table [alias] [WHERE condition];
 
 EXPLAIN SELECT ...;   -- the plan, not the rows
-SHUTDOWN;             -- stop the database (a server needs --allow-shutdown)</pre>
+SHUTDOWN;             -- stop the database (a server needs --allow-shutdown)
+RESTART;              -- a server stops and starts again (needs --allow-shutdown)</pre>
     <ul>
       <li><code>INSERT</code> names the columns it fills; the others get <code>NULL</code>. <code>INSERT ... SELECT</code> runs the <code>SELECT</code> completely first, so a table can be copied into itself. The result is <code>INSERT n</code>.</li>
       <li><code>UPDATE</code> computes every <code>SET</code> from the old values of the row, and checks unique indexes for all rows together, so <code>UPDATE t SET id = id + 1</code> works. The result is <code>UPDATE n</code>.</li>
