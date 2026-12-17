@@ -26,6 +26,38 @@ An archive is a place on disk for the rows that are old:
 This is not a way to run a database that is larger than memory in general. A table whose every row is used all the time has
 nothing to archive, and a table that is large and always read by key is another problem (section 11).
 
+### 1.1 The archive and rows on disk
+
+There are two ways to take rows out of memory, and they answer two different questions. `ALTER TABLE t SET STORAGE DISK`
+(`docs/disk-rows.md`) says **where the rows of a table are kept**: in the file of the table, read where they lie. The archive says
+**what becomes of the rows that are old**: they leave the live table, and what a statement sees and may do with them changes. A
+table can have either, both or none, and neither needs the other.
+
+| | Rows on disk (`SET STORAGE DISK`) | The archive (`SET ARCHIVE`, `ARCHIVE`) |
+|---|---|---|
+| The question | Where does the table keep its rows? | What happens to the rows that are old? |
+| Which rows | All the rows of the table | The rows that a rule or an `ARCHIVE` picks |
+| Does a plain `SELECT` see them | Yes, nothing changes | No: `INCLUDING ARCHIVE` or `ONLY ARCHIVE` has to be written |
+| May they be changed | Yes: `UPDATE`, `DELETE`, transactions as always | No: they are moved back (`UNARCHIVE`) or purged (`PURGE ARCHIVE`) |
+| What they take on disk | As much as in memory, not compressed | A third to a fifth of that: the segments are compressed |
+| What they take in memory | The list of the rows (40 bytes each) and the index of the contexts (24 bytes each) | A directory of the segments, nothing for each row |
+| What a read costs | A page that the system has in its cache is a read in memory; one that it has not is a read from the file | A block is found by its zone map and Bloom filter, read and decompressed |
+| What the application changes | Nothing | `INCLUDING ARCHIVE` in the statements that have to reach old rows |
+
+When to use which:
+
+- **The table does not fit in memory, and all of it may be read.** Rows on disk. The application is as it was; the cost is that a
+  read of a row that is not in the cache of the system is a read from the file.
+- **A table has a part that is old and rarely read, and it can be read-only.** The archive. It is smaller on disk, and the live
+  table is small, so the statements that do not need the old rows scan less, and a rule keeps it so.
+- **Both: a large table that is also old at the back.** The live rows are in the file of the table and the old ones in
+  segments. This is the table on disk with an archive that makes it smaller: `ARCHIVE` of a table on disk takes the rows out of
+  its file when it is compacted (`docs/disk-rows.md`, section 7).
+
+The two are not the same thing worked twice, but they were easy to take for it, since both free memory. What the archive is for on a
+table that is on disk is not memory. It is the compression, the live table that stays small, the rows that cannot be changed by
+mistake, and `PURGE`.
+
 ## 2. The principle
 
 **The archive is a part of the table, and what makes a table valid holds over the live rows and the archived rows together.**
@@ -340,10 +372,12 @@ for the administrator, and each keeps the job in step with the rule:
 - **`SET ARCHIVE OFF` for a table** also leaves the table out of the rule of the database: the table has a line `noarchive` in
   the catalog until it has a rule of its own again.
 - **A table that is small is left alone.** A rule, one of a table or that of the database, moves nothing from a table whose rows
-  and indexes in memory are smaller than the minimum size of the database: 50 MB unless it is set, and
+  and indexes are smaller than the minimum size of the database: 50 MB unless it is set, and
   `ALTER DATABASE shop SET ARCHIVE MIN SIZE 200 MB` sets it (0 for no minimum; the administrator; `SHOW INFO` tells it). A small
-  table costs little memory, and a segment of it costs a file, a directory and a Bloom filter to look in, so the archive is not
-  worth it until the table is large. The size is looked at each time a rule runs, so a table that grows past it is taken from then
+  table costs little, and a segment of it costs a file, a directory and a Bloom filter to look in, so the archive is not
+  worth it until the table is large. The size is that of the rows and indexes **wherever they are kept**: a table on disk
+  (section 1.1) is as big as it would be in memory, so a table of 2 GB that is read from its file is not left alone for having
+  nearly nothing in memory. The size is looked at each time a rule runs, so a table that grows past it is taken from then
   on. `ARCHIVE DATABASE AFTER n DAYS`, written by hand or run by the queue, keeps to the minimum too; an `ARCHIVE table WHERE ...`
   that a person writes ignores it, as it does `archive-batch`. The minimum is a line `archivemin N` of the catalog, written only
   when it has been set.
@@ -451,6 +485,8 @@ for many more than eight segments, a scan of a hundred million archived rows, an
 | May archived rows be changed? | No: they are read-only; they are moved back (`UNARCHIVE`) or purged (`PURGE`) | Segments that are never changed are the simplicity of everything else (section 5.1). |
 | Can a table that a foreign key points at, or that has foreign keys, be archived? | Yes: every table can | A table that cannot be archived is a table that cannot be made smaller; the keys are checked over the live rows and the archive together (section 6). |
 | Is it made for some tables (the large ones of one server)? | No: for any table, with a rule that is set up for it | The same mechanism has to fit a table of a hundred rows and one of a hundred million. |
+| Is the archive the same as rows on disk? | No: rows on disk is where a table keeps its rows, the archive is what becomes of old ones; a table can have both (section 1.1) | One is about memory and the other about the life of a row: what a statement sees, what may be changed, how small it is on disk. |
+| What is the minimum size of a table measured in? | The rows and indexes, in memory and in their files | A table on disk is not small because it is not in memory; the minimum is about the cost of a segment, which is the same for it. |
 | What does `UNARCHIVE` do to the rule? | A row that is moved back stays live; the rule does not take it again | A person who fetched a row wants it there; only a statement written by a person archives it again (section 7.2). |
 | What is the word for removing archived rows, and who may? | `PURGE ARCHIVE table WHERE ...`, by whoever may delete from the table | It is a delete of rows that the table still owns, with the rights of a delete (section 5.3). |
 | What is checked when a row is added or a parent deleted? | The live rows and the archive | The principle of section 2. |
@@ -462,8 +498,8 @@ for many more than eight segments, a scan of a hundred million archived rows, an
 ## 11. Not included
 
 - **Rows on disk for a table that is used all the time.** A table that is large and read by key, with no part of it that is old,
-  needs its rows read from the file when they are used (the plan beyond memory, step 5). That is another mechanism, which
-  changes how every row is read, and it is not what this is.
+  needs its rows read from the file when they are used. That is another mechanism, which changes how every row is read, and it is
+  not what this is: `ALTER TABLE t SET STORAGE DISK` (`docs/disk-rows.md`), and section 1.1 says when to use which.
 - **Indexes in memory over the archive.** The archive has its sorted lists on disk. A search in the archive on a column that is
   not a key and does not follow the order of the archive reads every block that the zone map does not exclude.
 - **Changing archived rows,** and a transaction that archives or purges (section 8).

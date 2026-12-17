@@ -154,7 +154,10 @@ stop at any moment leaves the table whole in one form or the other.
 
 - **The archive** packs the rows that it moves, as it does for any row (the rows of a table on disk are read through the mapping and
   packed for the segment, and the packed rows are let go of when the segment is written). `ARCHIVE` of a table on disk is a way to
-  make its file smaller, since the rows are taken out of it when it is compacted.
+  make its file smaller, since the rows are taken out of it when it is compacted. The two are not the same: rows on disk is where
+  the rows of a table are kept, and the archive is what becomes of the old ones (`docs/archiving.md`, section 1.1, says when to use
+  which). A rule of the archive measures a table on disk by its rows and indexes in their files, so the minimum size of the
+  database does not leave it alone for being little in memory.
 - **A backup** copies the files as it always did (`docs/backup.md`): the file is the same kind of file, only of version 3, and a
   restored database has the same tables on disk (the catalog says so). The marks of a record that is marked dead while the file is
   copied are noted as ever.
