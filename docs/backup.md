@@ -186,7 +186,7 @@ The **Backups** tab of Sunset Studio is these statements with a form for each (`
 `SHOW BACKUPS`, **+ Back up** writes a `BACKUP` (a database or all of them, a name or the time, `KEEP n`), **Restore…** on a backup a
 `RESTORE` (one of its databases, under its own name or another, or all of them), and **Remove**, which asks twice, a `DROP BACKUP`.
 The page checks the names and refuses a name together with `KEEP` before it asks the server; what the server refuses (a name in use,
-no `backup-dir`) is shown on the tab. Backups on a schedule are jobs and are on the Queues tab. A read-only token sees the list only.
+no `backup-dir`) is shown on the tab. Backups on a schedule are jobs and are on the Job queue tab. A read-only token sees the list only.
 
 ## 6. Backups on a schedule
 

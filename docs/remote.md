@@ -833,7 +833,7 @@ its requests go one after the other, since a session may have one request in fli
   width that is left, with **Help** and the **Shell** (the command line of sunset in the page) as palettes on the right, open when the window is at least
   1 100 px wide; **Trace** (the statements that the page sends) takes the place of the Shell when it is opened. The header shows the
   context and the computer of the server with its platform (`malta · Linux`; the name of the page address alone can be a tunnel).
-- **Inside the frame** come the database, the transactions and the context, then five tabs: **Statement**, **Queues**, **Info**, **Locks** and **Backups**.
+- **Inside the frame** come the database, the transactions and the context, then five tabs: **Statement**, **Job queue**, **Info**, **Locks** and **Backups**.
   An error from the row above them goes to the Statement tab, where it is shown.
 - **The Statement tab** has the groups **Tables**, **Lists** and **Views**, each with its chips and its `+ New table`,
   `+ New list` or `+ New view`, and the box **Join on click**. A click on a chip chooses it and writes a `SELECT` of it in the SQL editor;
@@ -843,7 +843,7 @@ its requests go one after the other, since a session may have one request in fli
     Previous, Next and Last. **Tab completes** the word before the caret as in the shell (`POST /v1/prompt/complete`, with the lines
     above the caret as the lines that the shell has collected): a name, a keyword or a column, as far as all the candidates agree.
     Where there is nothing to complete Tab does nothing, and the focus stays in the box; Shift+Tab goes on. The box of **+ New job**
-    on the Queues tab completes the same way.
+    on the Job queue tab completes the same way.
   - **Explain** shows the plan that `EXPLAIN` gives for the statement that was run last (before one is run, the one in the SQL editor),
     under the statement itself. It is asked when the tab is chosen. A statement that is not a `SELECT` (or `WITH`) is said not to
     have a plan.
@@ -886,7 +886,7 @@ its requests go one after the other, since a session may have one request in fli
 - **The Locks tab** has the answer of `SHOW LOCKS` (table, key, column, client, seconds, and whether the lock
   is the session's own). It is asked again after every `LOCK`, `UNLOCK`, `UPDATE`, `DELETE` and `DROP` of the page and every five seconds,
   as a background request that does not stop the page from being used. Both happen only while the tab is shown.
-- **The Queues tab** has the jobs of the database, with the seconds that the last run took, Run, Pause or Resume and Cancel,
+- **The Job queue tab** has the jobs of the database, with the seconds that the last run took, Run, Pause or Resume and Cancel,
   their statements and latest runs, and **Create the queue** and **+ New job** (`docs/queue.md`, section 7).
 - **The Info tab** is what the server knows of the chosen database, in groups, read again every 30 seconds while it is shown:
   **Database** (name, path, the server, version, computer, level of transactions, context),
@@ -908,7 +908,7 @@ its requests go one after the other, since a session may have one request in fli
   that is there is never written over) and **Remove**, which asks twice (`DROP BACKUP`). A read-only token sees the list and has no
   buttons; a client of a context is told that backups are the administrator's, and a server without `backup-dir` says so
   (`docs/backup.md`, section 5.2).
-- **The Server tab** is `SHOW SERVER SETTINGS` as a table, with when the server started and how long it has run (`started` and
+- **The Server settings tab** is `SHOW SERVER SETTINGS` as a table, with when the server started and how long it has run (`started` and
   `uptime_seconds` of `GET /v1/health`, so they are the server's own clock). The rows are in the order of the names. A setting has a box
   and a **Set** button: `SET SERVER`, which checks the value (what it refuses is said above the table). An `online` setting takes effect
   at once and is saved in `server.conf`. A `restart` setting is saved only, and its row is marked **pending**, with the value that
