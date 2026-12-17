@@ -350,6 +350,7 @@ computer are two data directories with two files, and the one thing that must di
 ```
 sunset serve --init-config     # writes <datadir>/server.conf with every setting and a line about it
 sunset serve --update-config   # adds the settings that an older server.conf has no line about
+sunset serve --sort-config     # puts the settings of server.conf in the order of their names
 sunset serve --show-config     # shows every setting in force and where it comes from
 ```
 
@@ -357,6 +358,11 @@ sunset serve --show-config     # shows every setting in force and where it comes
 commented example) it adds, at the end, the comment about the setting and a line with the default, and prints the names that
 it added. What is in the file, its comments and its order, is not changed, so it is safe to run again. A file that is not there
 is an error (`--init-config` makes it), and `--init-config` does not replace a file that is there.
+
+`--init-config` writes the settings in the order of their names. A file that has grown in another order (`--update-config` adds at
+the end, and `SET SERVER` adds a line at the end for a setting that the file had none about) is put in that order by
+`--sort-config`: each setting goes with the comment just above it (up to a blank line), the head of the file and any text of
+yours that is not a setting's comment stay first, and a file that is in order is not written again.
 
 The file is read when the server starts. Each line is `name = value`; a line that starts with `#` is a comment, and a value may
 be in double quotes. The names are those of the flags without the dashes: `listen`, `tls-cert`, `tls-key`, `insecure-http`,
