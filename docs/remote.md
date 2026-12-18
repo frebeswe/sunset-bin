@@ -838,8 +838,9 @@ its requests go one after the other, since a session may have one request in fli
 - **The Statement tab** has the groups **Tables**, **Lists** and **Views**, each with its chips and its `+ New table`,
   `+ New list` or `+ New view`, and the box **Join on click**. A group shows its chips on three rows; when there are more, the third row
   ends with a chip `…` that shows them all (the chip then says `less`), on ten rows at most with a scrollbar for the rest. A click on a chip chooses it and writes a `SELECT` of it in the SQL editor;
-  with **Join on click** ticked it joins it to the `SELECT` that is there (`docs/joins.md`, section 6). The chip **Hide tables, lists and views**
-  folds the groups away, to leave the room to the SQL editor (it then says **Show tables, lists and views**; it stays so while the page is open, and a new page starts with the groups shown). Below are the tabs:
+  with **Join on click** ticked it joins it to the `SELECT` that is there (`docs/joins.md`, section 6). The chip **Hide** beside the title of the frame hides the tabs (**Statement**, **Job queue** and the rest) and these groups, so that the tabs
+  of the SQL editor take their place and there is more room for it; it then says **Show**, which brings them back. It stays so while the
+  page is open, and a new page starts with everything shown. Below are the tabs:
   - **SQL editor** has templates for the chosen table, the statement box (its grey example, a `SELECT` of the first table, is written in
     by Tab in the empty box), **Run**, **Clear**, the output format, the edit mode, and the answer, 15 rows to a page with First,
     Previous, Next and Last. **Tab completes** the word before the caret as in the shell (`POST /v1/prompt/complete`, with the lines
