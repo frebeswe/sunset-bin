@@ -836,7 +836,8 @@ its requests go one after the other, since a session may have one request in fli
 - **Inside the frame** come the database, the transactions and the context, then seven tabs: **Statement**, **Job queue**, **Locks**, **Backups**, **Log**, **Database info** and **Server settings**. The chooser of the database has the names only (the level of the transactions of a database is under **Database info**).
   An error from the row above them goes to the Statement tab, where it is shown.
 - **The Statement tab** has the groups **Tables**, **Lists** and **Views**, each with its chips and its `+ New table`,
-  `+ New list` or `+ New view`, and the box **Join on click**. A click on a chip chooses it and writes a `SELECT` of it in the SQL editor;
+  `+ New list` or `+ New view`, and the box **Join on click**. A group shows its chips on three rows; when there are more, the third row
+  ends with a chip `…` that shows them all (the chip then says `less`), on ten rows at most with a scrollbar for the rest. A click on a chip chooses it and writes a `SELECT` of it in the SQL editor;
   with **Join on click** ticked it joins it to the `SELECT` that is there (`docs/joins.md`, section 6). Below are the tabs:
   - **SQL editor** has templates for the chosen table, the statement box (its grey example, a `SELECT` of the first table, is written in
     by Tab in the empty box), **Run**, **Clear**, the output format, the edit mode, and the answer, 15 rows to a page with First,
