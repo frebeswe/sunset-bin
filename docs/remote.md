@@ -795,6 +795,10 @@ The storage format is the same as for the local shell. An update writes the whol
 SQL goes to the server, one statement for each request. The answer is read as "columns and rows" and printed by the formats that the
 client already has, so `format csv` needs no extra request.
 
+`--token T` or `--token-file F` without `--connect` is the short form for the server of this computer: `sunset temp --token T` logs in to the server that has the data directory (the one that a plain `sunset` connects to, with the token of the data directory) with the token that is given, and starts in the database `temp`; that is how a token of one database and some contexts is used on the computer of the server. It is refused with `--local`, and when no server has the data directory (the shell does not open the data directory with a token). `--fingerprint`, `--cacert`, `--cert` and `--key` stay for `--connect`.
+
+A token on the command line is in the history of the command window (PowerShell keeps it in a file) and in the list of processes, where others on the computer can read it. `--token -` asks for it instead: on a terminal with `Token: ` and no echo, from a pipe as the first line (the statements that follow are read as always). `--token-file F` and `$SUNSET_TOKEN` keep the token off the command line too; `--token TOKEN` is for scripts and tests, and the help says so.
+
 - `use name` sets the database that the client sends with every request, after it has checked that the database exists. The client
   also handles `UNUSE`, `DROP DATABASE` and `ALTER DATABASE ... RENAME TO` of the selected one (it goes on with the new name), and
   `SHUTDOWN` and `RESTART`, which end the client (the session is gone with the server).
