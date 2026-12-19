@@ -80,7 +80,8 @@ SELECT row_context, COUNT(*) FROM orders GROUP BY row_context; -- the administra
   (as `ORDER BY` of them, ascending, NULL first as `ORDER BY` puts it): SQL leaves the order open, but a sorted answer is
   what a reader of a report expects, and it is the same every time. With `ORDER BY`, that order, and the values of the
   groups break its ties, so the answer is still the same every time. `ORDER BY` may name aggregates, aliases and the
-  `GROUP BY` expressions. `LIMIT` and `OFFSET` count groups.
+  `GROUP BY` expressions. `LIMIT` and `OFFSET` count groups. Without `GROUP BY`, a `SELECT` of aggregates (`COUNT(*)` too) gives one row, and `LIMIT`
+  is about that row, not about the rows that are counted: `LIMIT 0`, or an `OFFSET` of one or more, leaves nothing of it.
 - **`COUNT(*)` by itself**, with no `GROUP BY` and no other item, is not a grouping: it keeps its fast ways (the count of
   what the session sees, or the count from an index).
 

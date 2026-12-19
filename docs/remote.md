@@ -654,14 +654,14 @@ Without scanners nothing changes. Use at most the cores of the computer minus th
   only with `textContent`, never puts a value on the page as HTML, and keeps the token in the page's memory (not in
   `localStorage`).
 - **Logging.** One line for each request, on standard error or in a file: the time, the client address, the session, the token id,
-  the context, the registered client, the kind of statement, its duration and its outcome. Never a token and never the values of
-  parameters. **`log-sql-ms`** (0 by default, which is never; changed while the server runs) adds the start of the statement itself,
+  the context, the registered client, the kind of statement, its duration and its outcome. Never a token. **`log-sql-ms`** (0 by default, which is never; changed while the server runs) adds the start of the statement itself,
   as ` sql="SELECT ..."`, to the line of a request that took at least that many milliseconds: one line (white space made one space,
   `"` and `\` with a backslash before them), at most about 200 bytes and then `...`. It is for finding out which statement it is that
   is slow when `log-min-ms` shows that one is: `POST /v1/execute 200 1295ms SELECT ... sql="SELECT ... FROM candles WHERE ..."`. The
-  text is what the client sent, and a statement can hold values that are not for everyone who reads the log (parameters, sent
-  apart from the text with `?`, never are), so it is off until someone turns it on, and only a request that is slow enough has it (a quick one that
-  failed has not). **`log-buffer`** (5000 by default, at most 100 000, 0 for none; changed while the server runs) keeps the last requests
+  text is what the client sent, **with the value of each parameter where its `?` was** (a number as it is, a text in quotes with a
+  quote doubled, `NULL`; a `?` in a string or in a comment is not a parameter, and a `?` that has no value stays), so that the
+  statement can be read, and run again, as it ran. A statement holds values that are not for everyone who reads the log, so it is off until someone
+  turns it on, and only a request that is slow enough has it (a quick one that failed has not). **`log-buffer`** (5000 by default, at most 100 000, 0 for none; changed while the server runs) keeps the last requests
   in memory too, **all of them**, whatever `log-min-ms` says, and the administrator reads them as a table, in the shell and in Sunset
   Studio (the tab *Log*): `SELECT id, time, ms, kind, code, sql FROM $log WHERE ms > 500 ORDER BY id DESC LIMIT 20`. The columns are `id` (a
   number that goes up with every request, so a client can ask for `id > 1234` to read only what is new), `time`, `peer`, `session`,
