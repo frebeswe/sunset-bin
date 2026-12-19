@@ -891,8 +891,8 @@ its requests go one after the other, since a session may have one request in fli
   as a background request that does not stop the page from being used. Both happen only while the tab is shown.
 - **The Job queue tab** has the jobs of the database, with the seconds that the last run took, Run, Pause or Resume and Cancel,
   their statements and latest runs, and **Create the queue** and **+ New job** (`docs/queue.md`, section 7).
-- **The Database info tab** is what the server knows of the chosen database, in groups, read again every 30 seconds while it is shown:
-  **Database** (name, path, the server, version, computer, level of transactions, context),
+- **The Database info tab** is what the server knows of the chosen database, in groups, read again every 30 seconds while it is shown (those reads are not in the Trace). The button **Refresh** reads it at once, puts the statements in the Trace (with *Show reads*), and says under the title when it was read (`Read 10:54:22.`, UTC), also when nothing has changed:
+  **Database** (name, path, the server, version, computer, level of transactions, context, when it was made, by whom and from what: `not known` for a database from before the catalog said it),
   **Size** (on disk with the blocks and the block size, for tables, indexes and archive; live, which is what rows and indexes take in
   memory, and with how many rows; the rows that are kept on disk; archived rows, segments and bytes, also before compressing),
   **Archive** (the rule of the database, the rule of each table that has one, and the minimum size), **Contents** (tables, indexes,

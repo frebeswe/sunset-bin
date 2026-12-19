@@ -220,6 +220,10 @@ else the name in the backup) has to be free, and the statement is refused if it 
 **replace** a database, drop it and restore it; to **look** before that, restore it `AS` another name, and rename or drop one of
 them (`ALTER DATABASE ... RENAME TO`) when it has been looked at.
 
+A restored database is a new database: its catalog says that it was made when it was restored, by the one who ran `RESTORE`, from the backup
+(`restored from the backup 2026-12-19`, and `, as the database shop` when it has another name), and not when the original was made
+(`docs/storage.md`, section 3.5).
+
 - The label is that of `SHOW BACKUPS`: a backup that is finished and has its marker, not one that is being made
   (`<label>.partial`) and not a path. `ALL DATABASES` puts back every database of the backup under its own name, and not with `AS`.
 - **All or none.** Each database is copied whole, and synced, into a directory of its own whose name is not that of a database

@@ -89,12 +89,15 @@ written, and opened (README, "A demo database").
 
 ### 3.1 The catalog
 
-Line-based text. The first line is `sunset-catalog 2`; after it come the level of transactions if it is not off, then, for each
-table, its lines, then the lookup lists and then the views:
+Line-based text. The first line is `sunset-catalog 3`; after it come the level of transactions if it is not off, the settings of the
+database and the lines that say where it comes from (section 3.5), then, for each table, its lines, then the lookup lists and then
+the views:
 
 ```
-sunset-catalog 2
+sunset-catalog 3
 transactions optional
+created 2026-12-19T10:54:22Z
+createdby token 4f2a (reports) from 10.0.0.5 with studio
 table products
 col id int pk notnull
 col name text notnull default 'unnamed'
@@ -128,6 +131,8 @@ view cheap SELECT id FROM products WHERE price < 10
 - `defaultstorage disk` (after `filenames`, when it has been set): the tables that are made get their rows on disk (`docs/disk-rows.md`,
   section 6); `ALTER DATABASE d SET STORAGE DISK | MEMORY` sets it and writes every table again.
 - `archivemin N` (after `defaultstorage`, when it has been set): the least size in MB of a table for a rule of the archive to move rows from it (`docs/archiving.md`, section 7.2; 50 when there is no such line).
+- `created TIME`, `createdby TEXT` and `createdfrom TEXT` (after `archivemin`, before the first table): when the database was made, by
+  whom and from what (section 3.5). Each is there only when it is known.
 - `lookup NAME value|position blank|noblank text|int|real [shared|ordinary]`: a lookup list (README, "Lookup lists"), and one line
   `item S D N VALUE` for each of its values in the order of their positions. The three numbers are the ids of the context of the
   value (all 0 for a value of every context), and the rest of the line, after one space, is the value as text with its spaces. A
@@ -158,7 +163,7 @@ list values or rows are in it, so a crash cannot leave a value of a context that
 
 A database of catalog version 1 has the lists in a file `lists` (`sunset-lists 1`, a line `list NAME ...` for each list) and the
 views in a file `views` (`sunset-views 1`, one line for each view: its name, a tab and the escaped text). Opening such a database
-reads the two files, and writes the catalog again as version 2 with the lists and the views in it. That write is the commit point:
+reads the two files, and writes the catalog again with the lists and the views in it (as version 3 since section 3.5). That write is the commit point:
 the old files are removed after it, and a crash in between leaves a version-2 catalog with two files that nothing reads (they are
 removed by the next write of the catalog). If the catalog cannot be written when the database is opened, the old files are kept and
 it is tried again at the next opening. A sunset from before version 2 stops at a catalog of version 2, as for every new kind of
@@ -240,6 +245,28 @@ before (section 3.1).
 5.5; both yes or no, no by default) say how `CREATE DATABASE` makes a database, also from the demo. They are changed while the server
 runs (`SET SERVER`), take effect for the next database, and change nothing that exists. The shell reads the same file for the data
 directory that it opens.
+
+### 3.5 Where a database comes from
+
+A catalog of version 3 can say when its database was made, by whom, and from what, in three lines: `created` (a time in UTC, as
+`2026-12-19T10:54:22Z`), `createdby` (a text) and `createdfrom` (a text). `SHOW DATABASES` has them as the columns `created`,
+`created_by` and `created_from`, and Sunset Studio shows them under *Database info*.
+
+- **Who.** What the session says: `admin`, or `token 4f2a (reports)` for a token with its name, then ` from 10.0.0.5` when the
+  address is known and ` with studio` for the client; `queue` for the queue; `shell (fredrik)` for a statement of the shell, with the
+  user of the operating system.
+- **From what.** Empty for a database that `CREATE DATABASE` makes. `the demo` for `FROM DEMO`; `copy of shop` for `COPY DATABASE`
+  (`copy of shop, without data` for `WITHOUT DATA`); `restored from the backup NAME` for `RESTORE`, and `, as the database shop`
+  when it has another name than in the backup.
+- **A copy and a restored database are new.** The files of a copy are the files of the original, but the catalog says that it was made
+  when the copy was made, by the one who asked for it, from the original: the lines are changed in the text of the catalog, and
+  nothing else of it. A rename (`ALTER DATABASE d RENAME TO e`) keeps the lines, as every other change of the database does.
+- **Older databases.** A catalog of version 2 is written again as version 3 when the program starts (the first line is all that
+  changes, and the database is not opened for it), one of version 1 when its database is opened (section 3.3), and neither says: the columns are NULL, since the time cannot be known. Nothing else in it changes. As for
+  every new kind of line (section 3.1) an older program stops at a catalog of version 3: **a database that the new program has
+  opened is not opened by the old one**, so going back to an older program means going back to a backup that was made before.
+- **A text that cannot be one line.** A line break or another control character in the text is a space, and it is cut at 199 bytes (not in
+  the middle of a character).
 
 ## 4. The table file
 
@@ -442,6 +469,7 @@ each restart (section 12).
 | How a file gets another name | a table: written to the new file, then the catalog, then the old file deleted; an index: only the catalog (and a new file at close) | the same safe order as a change of the columns, so a stop leaves the table whole; an index can be built again |
 | How a catalog is hidden | the same lines in a container with a check, not encryption | a reader that parses lines needs no second parser, the check finds damage, and the binary form can be undone without loss; encryption is the disk's work |
 | Where the defaults for new databases live | two yes/no settings of `server.conf`, and the form of a database is in its own files | a setting says how a database starts and not what it is; the databases that exist are changed one at a time, by a statement |
+| Where a database says who made it | three lines of the catalog (version 3), written when it is made, copied or restored | the catalog is the one file that is the database; a copy of the files must not pass for the original, so its lines are written again; a database from before is NULL and not a guess |
 | Where lists and views are kept | in the catalog, not in files of their own | one file to copy and one write for a change that touches a list and a column, so a crash cannot leave them apart |
 | The commit point of a schema change | the replacing of the catalog | a crash leaves the old or the new database, and at most a file that nothing uses |
 | A statement that changes many rows | not one write; a crash may leave some changed | making it atomic needs a log of every change; a transaction has one when it is wanted |
@@ -478,6 +506,7 @@ each restart (section 12).
   a restart, the file that a person named), `SET CATALOG FORMAT` with contexts, lists, views and the level of transactions, a catalog that
   is damaged, a database that is not open, and what a database that is made gets from the settings, also the demo. `tests/test_backup.c`
   backs up and restores such a database and `tests/test_queue.c` runs the queue of one; `tests/test_serve.c` changes the settings.
+- `test_database_origin` (in `tests/test_engine.c`) checks the lines that a database gets from a session with a token, a copy without rows, a catalog of version 2 that is written as version 3 without them, and one that has them and keeps them; `tests/test_copy.c` and `tests/test_backup.c` check that a copy and a restored database say what they are.
 - `tests/test_diskrows.c` and `tests/test_rowfile.c` test the tables on disk (`docs/disk-rows.md`, section 11).
 - `tests/test_index.c` tests the index in memory and its file: random changes against a model, a bulk build and a save and load
   (`test_bulk_and_file`), duplicates, and the order of row ids.
