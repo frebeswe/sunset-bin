@@ -252,7 +252,7 @@ An answer can have a line to show under the table, `note`, before `columns`: `SH
 `SHOW CONTEXTS` lists, `{"note": "9 contexts in this database: SHOW CONTEXTS lists them", "columns": [...], "rows": [...]}`.
 The shell writes it under the table, and Sunset Studio after the number of rows.
 
-Two more fields, also before `columns`, only say how the `table` format is to lay the rows out: `heads`, a heading for
+Three more fields, also before `columns`, only say how the `table` format is to lay the rows out: `rules`, the numbers of the rows that a line is drawn before (`SHOW INFO` has one, before the first row of the database: the server is above the line and the database below), `heads`, a heading for
 each column with its lines parted by `\n` (`SHOW STORAGE` has `"Total\n(MB)"` over `total_mb`), and `wrap`, the most
 characters of a line in the last column, whose longer texts go on below (`SHOW SERVER SETTINGS` says 50 for `about`). The
 shell that is connected makes the same table as the local one with them. The names in `columns` and the values are whole,
@@ -804,7 +804,7 @@ client already has, so `format csv` needs no extra request.
 - While the editor waits for keys it sends a ping every 20 seconds (it looks every 5 seconds).
 - `LOCK` and `UNLOCK` are plain SQL, sent like the rest.
 - Ctrl-C while a request waits for a lock cancels the wait: the connection is closed, and the server forgets the request.
-- `-c`, `-f` and pipes work the same way. The banner and `version` show the platform of the shell and the name and platform of the computer of the server; `SHOW INFO` asks where the shell is (the computer, the program, the database, the context and the session).
+- `-c`, `-f` and pipes work the same way. The banner and `version` show the platform of the shell and the name and platform of the computer of the server; `SHOW INFO` asks where the shell is (the computer, the program, the context and the session, and under a line the database that is selected: when it was made, by whom and from what).
 
 ### 9.2 Finding the server
 
