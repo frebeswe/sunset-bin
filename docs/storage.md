@@ -166,7 +166,7 @@ views in a file `views` (`sunset-views 1`, one line for each view: its name, a t
 reads the two files, and writes the catalog again with the lists and the views in it (as version 3 since section 3.5). That write is the commit point:
 the old files are removed after it, and a crash in between leaves a version-2 catalog with two files that nothing reads (they are
 removed by the next write of the catalog). If the catalog cannot be written when the database is opened, the old files are kept and
-it is tried again at the next opening. A sunset from before version 2 stops at a catalog of version 2, as for every new kind of
+it is tried again at the next opening (or the next start of the program, which does the same for the databases that nobody opens). A sunset from before version 2 stops at a catalog of version 2, as for every new kind of
 line (section 3.1), so a database that has been opened by the new program is not opened by the old one.
 
 ### 3.4 File names and the form of the catalog
@@ -262,7 +262,7 @@ A catalog of version 3 can say when its database was made, by whom, and from wha
   when the copy was made, by the one who asked for it, from the original: the lines are changed in the text of the catalog, and
   nothing else of it. A rename (`ALTER DATABASE d RENAME TO e`) keeps the lines, as every other change of the database does.
 - **Older databases.** A catalog of version 2 is written again as version 3 when the program starts (the first line is all that
-  changes, and the database is not opened for it), one of version 1 when its database is opened (section 3.3), and neither says: the columns are NULL, since the time cannot be known. Nothing else in it changes. As for
+  changes, and the database is not opened for it), and so is one of version 1: the lists and the views that are in files of their own are read into the catalog and the files go (section 3.3), and no table is loaded for it. Neither says: the columns are NULL, since the time cannot be known. Nothing else in it changes. As for
   every new kind of line (section 3.1) an older program stops at a catalog of version 3: **a database that the new program has
   opened is not opened by the old one**, so going back to an older program means going back to a backup that was made before.
 - **A text that cannot be one line.** A line break or another control character in the text is a space, and it is cut at 199 bytes (not in
@@ -506,7 +506,7 @@ each restart (section 12).
   a restart, the file that a person named), `SET CATALOG FORMAT` with contexts, lists, views and the level of transactions, a catalog that
   is damaged, a database that is not open, and what a database that is made gets from the settings, also the demo. `tests/test_backup.c`
   backs up and restores such a database and `tests/test_queue.c` runs the queue of one; `tests/test_serve.c` changes the settings.
-- `test_database_origin` (in `tests/test_engine.c`) checks the lines that a database gets from a session with a token, a copy without rows, a catalog of version 2 that is written as version 3 without them, and one that has them and keeps them; `tests/test_copy.c` and `tests/test_backup.c` check that a copy and a restored database say what they are.
+- `test_database_origin` (in `tests/test_engine.c`) checks the lines that a database gets from a session with a token, a copy without rows, a catalog of version 2 that is written as version 3 without them, and one that has them and keeps them; `test_catalog_holds_lists_and_views` checks that a catalog of version 1, with its files of lists and views, is version 3 after a start in which no database was opened; `tests/test_copy.c` and `tests/test_backup.c` check that a copy and a restored database say what they are.
 - `tests/test_diskrows.c` and `tests/test_rowfile.c` test the tables on disk (`docs/disk-rows.md`, section 11).
 - `tests/test_index.c` tests the index in memory and its file: random changes against a model, a bulk build and a save and load
   (`test_bulk_and_file`), duplicates, and the order of row ids.
