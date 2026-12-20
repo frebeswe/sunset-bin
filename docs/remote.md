@@ -840,9 +840,12 @@ its requests go one after the other, since a session may have one request in fli
 - **Inside the frame** come the database, the transactions and the context, then seven tabs: **Statement**, **Job queue**, **Locks**, **Backups**, **Log**, **Database info** and **Server settings**. The chooser of the database has the names only (the level of the transactions of a database is under **Database info**).
   An error from the row above them goes to the Statement tab, where it is shown.
 - **The Statement tab** has the groups **Tables**, **Lists** and **Views**, each with its chips and its `+ New table`,
-  `+ New list` or `+ New view`, and the box **Join on click**. A group shows its chips on three rows; when there are more, the third row
+  `+ New list` or `+ New view`, and the boxes **Join on click** and **Read**. A group shows its chips on three rows; when there are more, the third row
   ends with a chip `…` that shows them all (the chip then says `less`), on ten rows at most with a scrollbar for the rest. A click on a chip chooses it and writes a `SELECT` of it in the SQL editor;
-  with **Join on click** ticked it joins it to the `SELECT` that is there (`docs/joins.md`, section 6). The chip **Hide** beside the title of the frame hides the tabs (**Statement**, **Job queue** and the rest) and these groups, so that the tabs
+  with **Join on click** ticked it joins it to the `SELECT` that is there (`docs/joins.md`, section 6). **Read** says which rows of a table that `SELECT`
+  reads: the live rows (to start with, and as a `SELECT` always reads), the live and the archived rows (`INCLUDING ARCHIVE`) or the archived rows only
+  (`ONLY ARCHIVE`, `docs/archiving.md`, section 4.1); the words go after the name of the table, in a join after the name of the joined table too, and in
+  the template **select**, and not for a list or a view. A table that has rows in an archive has a dashed chip, whose tip says how many rows and segments. The chip **Hide** beside the title of the frame hides the tabs (**Statement**, **Job queue** and the rest) and these groups, so that the tabs
   of the SQL editor take their place and there is more room for it; it then says **Show**, which brings them back. It is for the **Statement** tab: on another tab it is dimmed and nothing is hidden, and
   the choice is there again when you come back. It stays so while the page is open, and a new page starts with everything shown. Below are the tabs:
   - **SQL editor** has templates for the chosen table, the statement box (its grey example, a `SELECT` of the first table, is written in
@@ -854,7 +857,8 @@ its requests go one after the other, since a session may have one request in fli
   - **Explain** shows the plan that `EXPLAIN` gives for the statement that was run last (before one is run, the one in the SQL editor),
     under the statement itself. It is asked when the tab is chosen. A statement that is not a `SELECT` (or `WITH`) is said not to
     have a plan.
-  - **Definition** is the structure of a table with its forms, the values and settings of a list, or the `SELECT` of a view to change
+  - **Definition** is the structure of a table (with a line on what it has in an archive, when it has rows there or a rule: how many rows in how many
+    segments, what they take on disk, the live rows and the rule) with its forms, the values and settings of a list, or the `SELECT` of a view to change
     (`ALTER VIEW ... AS`), a new name and *Drop*. It is for the administrator, and for a list also for a client that may write it. The
     forms of `+ New table`, `+ New list` and `+ New view` are shown here too.
   - **DDL info** shows how the chosen object is declared, as statements and nothing else, with an empty line between them. For a table:

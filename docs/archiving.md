@@ -476,8 +476,38 @@ the footers (21 us); with a condition every row that is tested is read. A scan i
 - **What memory it takes back.** Every row that is archived frees the packed row and its index entries. For the large table above
   that is 468 bytes a row in memory against about 110 on disk (before compressing).
 
-What is not measured: a lookup that has to read the file (the file cache held it all), the cost of the Bloom filters at each `INSERT`
-for many more than eight segments, a scan of a hundred million archived rows, and any of it on the real tables.
+**Many segments, and a cold file cache.** The same bench makes a table of 800 000 rows and archives it in slices of 2 000 rows, one
+segment each and no merge, and times the same statements at 1, 8, 24, 48, 96 and 192 segments; it then drops the file cache of the
+system for the files of the database (`posix_fadvise`) and times a lookup and a scan cold, and again warm:
+
+| Segments | key in the archive | key in none | `INSERT` | `COUNT(*) WHERE` a week of dates |
+| --- | --- | --- | --- | --- |
+| 1 | 96 us | 1.8 us | 8 us | 0.9 ms |
+| 8 | 100 to 114 us | 2.1 us | 15 to 18 us | 1 to 2 ms |
+| 24 | 95 us | 2.5 us | 26 us | 1.0 ms |
+| 48 | 100 us | 3.1 us | 46 us | 1.0 ms |
+| 96 | 102 us | 4.5 us | 88 us | 1.0 ms |
+| 192 | 106 us | 7.6 us | 174 us | 1.1 ms |
+
+- **A lookup and a scan do not depend on the number of segments.** A key that is in the archive is found by its list, and the Bloom
+  filters of the others cost under a microsecond each, so it stays at 100 us. A scan that no zone map helps costs 0.27 us for each
+  archived row whether the rows are in 192 segments or in one: 102 ms for 384 000 rows before the merge and 106 ms after it. A merge
+  does not make a scan faster.
+- **An `INSERT` does depend on it**, by about 0.9 us for each segment, as its keys are checked over every one: 26 us at the 24
+  segments that `archive-segments` allows, 174 us at 192. That is the cost of waiting with the merge, and it is small against what a
+  statement costs over a network. The lookup of a key that is in no segment grows by only 0.03 us for each, so the Bloom filters are
+  not where the time of an `INSERT` goes; where it does go has not been looked for.
+- **A merge writes the bytes again:** 192 segments of 384 000 rows took 0.44 s, about 1.2 us a row; a nightly rule merges only the
+  smallest segments, up to 256 MiB for a pass.
+- **A run of `ARCHIVE` has a cost of its own that follows the live table** and not the rows it moves: a run of 2 000 rows over a table of
+  800 000 took 18 to 28 ms (the table in memory is made up again), a run of 125 000 rows took 175 ms. A rule that moves a few thousand
+  rows a night over a big table costs a few tens of milliseconds, and one run of the default 1 000 000 rows takes 1.4 to 1.8 s, in which
+  the engine runs nothing else.
+- **A cold lookup is 16 times a warm one:** 1.9 ms against 0.12 ms for a key in the archive (one block of about 64 KB is read for it),
+  and a scan of the 66.6 MiB archive of two million rows 0.83 s cold against 0.42 s warm. This was made on a virtual disk (WSL), where
+  the host may keep a copy that the system cannot drop, so the real cold figures of a physical disk can be higher.
+
+What is not measured: a scan of a hundred million archived rows, a disk that is slower than this one, and any of it on the real tables.
 
 ## 10. Decisions
 
@@ -518,7 +548,9 @@ for many more than eight segments, a scan of a hundred million archived rows, an
 1. **A rule per database** (section 7.2) is by a column name. Is that how a database of many tables should be set up, or should it be
    a list of tables?
 2. **The size of what a run moves, and the right time for a merge.** Both are settings (`archive-batch`, `archive-segments`) with defaults
-   (1 000 000 rows, 24 segments) that have not been measured on a table of real size.
+   (1 000 000 rows, 24 segments). Section 9 has what they cost on a table made for it: a run of 1 000 000 rows holds the engine for
+   1.4 to 1.8 s, and 24 segments cost an `INSERT` 26 us, so the defaults are not a problem there. They have not been measured on a table of real
+   size, with real rows, or on a physical disk.
 3. **Windows.** The reads of the archive are reads at a position of a file; the platform layer would need them for both systems.
 
 ## 13. How it would be tested
