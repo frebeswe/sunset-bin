@@ -808,7 +808,7 @@ A token on the command line is in the history of the command window (PowerShell 
 - While the editor waits for keys it sends a ping every 20 seconds (it looks every 5 seconds).
 - `LOCK` and `UNLOCK` are plain SQL, sent like the rest.
 - Ctrl-C while a request waits for a lock cancels the wait: the connection is closed, and the server forgets the request.
-- `-c`, `-f` and pipes work the same way. The banner and `version` show the platform of the shell and the name and platform of the computer of the server; `SHOW INFO` asks where the shell is (the computer, the program, the context and the session, and under a line the database that is selected: when it was made, by whom and from what).
+- `-c`, `-f` and pipes work the same way. The banner and `version` show the platform of the shell and the name and platform of the computer of the server; `SHOW INFO` asks where the shell is (the computer, the program, when the server started (`live since`, in UTC; the banner says it in the time of the shell), the context and the session, and under a line the database that is selected: when it was made, by whom and from what).
 
 ### 9.2 Finding the server
 
@@ -896,7 +896,7 @@ its requests go one after the other, since a session may have one request in fli
 - **The Job queue tab** has the jobs of the database, with the seconds that the last run took, Run, Pause or Resume and Cancel,
   their statements and latest runs, and **Create the queue** and **+ New job** (`docs/queue.md`, section 7).
 - **The Database info tab** is what the server knows of the chosen database, in groups, read again every 30 seconds while it is shown (those reads are not in the Trace). The button **Refresh** reads it at once, puts the statements in the Trace (with *Show reads*), and says under the title when it was read (`Read 10:54:22.`, UTC), also when nothing has changed:
-  **Database** (name, path, the server, version, computer, level of transactions, context, when it was made, by whom and from what: `not known` for a database from before the catalog said it; these come with `SHOW INFO`, which a token session may ask, and not from `SHOW DATABASES`, which is for the administrator),
+  **Database** (name, path, the server, when it started (`live since`), version, computer, level of transactions, context, when it was made, by whom and from what: `not known` for a database from before the catalog said it; these come with `SHOW INFO`, which a token session may ask, and not from `SHOW DATABASES`, which is for the administrator),
   **Size** (on disk with the blocks and the block size, for tables, indexes and archive; live, which is what rows and indexes take in
   memory, and with how many rows; the rows that are kept on disk; archived rows, segments and bytes, also before compressing),
   **Archive** (the rule of the database, the rule of each table that has one, and the minimum size), **Contents** (tables, indexes,
