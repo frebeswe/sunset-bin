@@ -288,8 +288,12 @@ A new row is a live row. Before it is written, the keys of the table are checked
 
 `INSERT` and `UPDATE` check that a key is free in the live rows, and in the archive when the table has one: the Bloom filter of
 each segment says at once that a key is certainly not there, which is the answer for nearly every new row, and only when it says
-that the key may be there is one block of the key list read. The cost of a table with an archive is that check at each
-insert, a few memory reads for each segment. A table that has no archive pays nothing.
+that the key may be there is one block of the key list read. Before the filter is asked, the lowest and the highest value of each
+column of the key in the whole segment (worked out from the zone maps when the segment is opened) say whether the key can be there
+at all: a key that is above the highest id of a segment does not read the segment. A key is hashed once for all the segments. The
+cost of a table with an archive is that check at each insert; a table that has no archive pays nothing. Keys that grow with time
+(ids, dates) are ruled out by the first test and cost almost nothing; keys that spread over the whole range (a GUID) pass it and pay the
+filter of each segment.
 
 ### 6.2 A foreign key from a live row to an archived row
 
@@ -449,7 +453,7 @@ one thread, no server, one machine with 16 cores and a file cache that holds it 
 | `ARCHIVE` of a million rows (in eight runs) | 1.9 s, about 520 000 rows a second |
 | a key in the archive (`INCLUDING ARCHIVE WHERE id = x`) | 135 us (4 us for a live row) |
 | a key that is in no segment (`ONLY ARCHIVE`, the Bloom filters) | 14 us |
-| `INSERT` of a row, keys checked over eight segments | 28 us |
+| `INSERT` of a row, keys checked over eight segments | 11 us |
 | `COUNT(*) ONLY ARCHIVE` of a million rows | 21 us (540 ms before the count was read from the footers) |
 | `SUM`, and `GROUP BY` of a pair, over the million | 860 ms and 960 ms |
 | a condition on a column that the zone maps cut (a week of dates) | 1.5 ms |
@@ -482,21 +486,24 @@ system for the files of the database (`posix_fadvise`) and times a lookup and a 
 
 | Segments | key in the archive | key in none | `INSERT` | `COUNT(*) WHERE` a week of dates |
 | --- | --- | --- | --- | --- |
-| 1 | 96 us | 1.8 us | 8 us | 0.9 ms |
-| 8 | 100 to 114 us | 2.1 us | 15 to 18 us | 1 to 2 ms |
-| 24 | 95 us | 2.5 us | 26 us | 1.0 ms |
-| 48 | 100 us | 3.1 us | 46 us | 1.0 ms |
-| 96 | 102 us | 4.5 us | 88 us | 1.0 ms |
-| 192 | 106 us | 7.6 us | 174 us | 1.1 ms |
+| 1 | 104 us | 1.9 us | 14 us | 1.0 ms |
+| 8 | 100 us | 2.2 us | 13 us | 1.0 ms |
+| 24 | 105 us | 3.0 us | 13 us | 1.6 ms |
+| 48 | 110 us | 3.2 us | 14 us | 1.4 ms |
+| 96 | 110 us | 4.6 us | 11 us | 1.6 ms |
+| 192 | 125 us | 7.2 us | 11 us | 1.5 ms |
 
 - **A lookup and a scan do not depend on the number of segments.** A key that is in the archive is found by its list, and the Bloom
   filters of the others cost under a microsecond each, so it stays at 100 us. A scan that no zone map helps costs 0.27 us for each
   archived row whether the rows are in 192 segments or in one: 102 ms for 384 000 rows before the merge and 106 ms after it. A merge
   does not make a scan faster.
-- **An `INSERT` does depend on it**, by about 0.9 us for each segment, as its keys are checked over every one: 26 us at the 24
-  segments that `archive-segments` allows, 174 us at 192. That is the cost of waiting with the merge, and it is small against what a
-  statement costs over a network. The lookup of a key that is in no segment grows by only 0.03 us for each, so the Bloom filters are
-  not where the time of an `INSERT` goes; where it does go has not been looked for.
+- **An `INSERT` does not depend on it when the keys grow.** The new id is above the highest id of every segment, so the check of
+  the keys stops at the first test and the time stays at 11 to 14 us from 1 to 192 segments. It did depend on it before that test was
+  made: about 0.9 us for each segment, 26 us at 24 segments and 174 us at 192. Callgrind had put 94 % of an `INSERT` at 192 segments
+  in `table_archive_has_key` and 80 % in the Bloom filter of the segments, which it read for every segment: a block of 64 bytes
+  through the buffer of the file, its CRC, seven mixes of the key, and the key encoded and hashed again for each, though it is the
+  same for all. A key that lies inside the range of every segment (a GUID) still reads the filter of each, 0.4 to 0.9 us a segment less
+  the encoding and hashing that are now done once; that is where a merge pays for itself.
 - **A merge writes the bytes again:** 192 segments of 384 000 rows took 0.44 s, about 1.2 us a row; a nightly rule merges only the
   smallest segments, up to 256 MiB for a pass.
 - **A run of `ARCHIVE` has a cost of its own that follows the live table** and not the rows it moves: a run of 2 000 rows over a table of
@@ -549,7 +556,7 @@ What is not measured: a scan of a hundred million archived rows, a disk that is 
    a list of tables?
 2. **The size of what a run moves, and the right time for a merge.** Both are settings (`archive-batch`, `archive-segments`) with defaults
    (1 000 000 rows, 24 segments). Section 9 has what they cost on a table made for it: a run of 1 000 000 rows holds the engine for
-   1.4 to 1.8 s, and 24 segments cost an `INSERT` 26 us, so the defaults are not a problem there. They have not been measured on a table of real
+   1.4 to 1.8 s, and 24 segments cost an `INSERT` nothing for growing keys (about 26 us as before for keys all over the range), so the defaults are not a problem there. They have not been measured on a table of real
    size, with real rows, or on a physical disk.
 3. **Windows.** The reads of the archive are reads at a position of a file; the platform layer would need them for both systems.
 

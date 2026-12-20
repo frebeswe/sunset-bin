@@ -265,6 +265,8 @@ A catalog of version 3 can say when its database was made, by whom, and from wha
   changes, and the database is not opened for it), and so is one of version 1: the lists and the views that are in files of their own are read into the catalog and the files go (section 3.3), and no table is loaded for it. Neither says: the columns are NULL, since the time cannot be known. Nothing else in it changes. As for
   every new kind of line (section 3.1) an older program stops at a catalog of version 3: **a database that the new program has
   opened is not opened by the old one**, so going back to an older program means going back to a backup that was made before.
+  This is why the version of the program is 0.2.0, the first that writes catalog 3: the number is changed by hand when something
+  breaks compatibility like this, and not at each build.
 - **A text that cannot be one line.** A line break or another control character in the text is a space, and it is cut at 199 bytes (not in
   the middle of a character).
 
