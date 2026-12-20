@@ -202,11 +202,13 @@ The archive is a source of rows that the statement reads beside the live rows, w
   LIMIT 10` over a million rows takes 134 us. With no `LIMIT`, or one above `max-rows`, the archive is read until there is one row
   more than `max-rows` allows (after the offset): the answer is then refused as it is for the live rows ("use LIMIT to ask for
   fewer"), and the archive was not copied into memory to find that out. With an `ORDER BY` every row has to be seen.
-- **An `ORDER BY` of columns with a `LIMIT` keeps the best rows.** A `SELECT` of one table with an `ORDER BY` of plain columns, a
-  `LIMIT` (offset and limit together at most 10 000) and no `DISTINCT` or grouping holds only the best offset-plus-limit rows of
-  what it has read: when the table in memory has twice that and 4 096 more, it is cut down to the best of them, in the order in
+- **An `ORDER BY` keeps the best rows.** A `SELECT` of one table with an `ORDER BY` (of columns, or of expressions of them: values,
+  columns, calculations, functions, `CASE` and `CAST`, but no sub-query, aggregate or generator), no `DISTINCT` or grouping, and a
+  `LIMIT` or an answer that `max-rows` bounds (with no `LIMIT`, or one above `max-rows`, the answer is refused when it has one row
+  more than `max-rows` allows after the offset, so that is what is kept) holds only the best offset-plus-limit rows of what it has
+  read, at most a million of them: when the table in memory has twice that and 4 096 more, it is cut down to the best of them, in the order in
   which they were read, so the sort of the statement (stable) leaves what it would have left had it had every row. Once there are
-  that many, a row that is not before the worst of them is not copied. When the first column of the `ORDER BY` is `NOT NULL` and the
+  that many, a row that is not before the worst of them is not copied. When the `ORDER BY` starts with a column that is `NOT NULL` and the
   statement has no `WHERE`, the zone maps also say which blocks can hold the best rows: the blocks are taken best first (by their
   lowest value for `DESC`, their highest for ascending) until their rows number the offset and the limit, and that block's bound is
   a value that a row after it cannot be among the first rows for. A block with only such rows is not read (a segment that has lost
@@ -218,13 +220,13 @@ The archive is a source of rows that the statement reads beside the live rows, w
   such rows is not read, with or without a `WHERE`. `SELECT seq FROM t INCLUDING ARCHIVE ORDER BY seq DESC LIMIT 1` over a table whose
   archive is in the order of its primary key (a hash, so that every block has old and new `seq`) read the whole archive, 220 ms for 130 MB,
   and reads none of it when the live rows are the newest.
-  An expression in the `ORDER BY` reads and holds all. The live rows of such a statement (`INCLUDING ARCHIVE`) are not all copied
-  first: with a `LIMIT` and an `ORDER BY` of plain columns the live part is read through the order of an index when there is one
-  (`ORDER BY seq DESC LIMIT 1` reads one entry), and otherwise the best offset-plus-limit rows of it are kept as they are found, and a
+  The zone maps are of columns, so an `ORDER BY` of an expression keeps the best rows but reads every block. The live rows of such a
+  statement (`INCLUDING ARCHIVE`) are not all copied first: with a `LIMIT` and an `ORDER BY` of one plain column the live part is
+  read through the order of an index when there is one (`ORDER BY seq DESC LIMIT 1` reads one entry), and otherwise the best offset-plus-limit rows of it are kept as they are found, and a
   `LIMIT` with no `ORDER BY` stops at the rows it needs. Only the rows that can be in the answer are copied, which for a table of 150 000
   rows of 15 KB was 2.3 GB for each such statement.
-- **A scan that is not grouped keeps its rows:** a statement that selects the rows themselves (with no `LIMIT`, or with an `ORDER BY` that is not of plain columns), or
-  that joins, holds the rows that meet its condition, and a statement that keeps many of them is refused by `memory-limit`.
+- **A scan that is not grouped keeps its rows:** a statement that selects the rows themselves and that the two bullets above do not cover (a `DISTINCT`, an
+  `ORDER BY` with a sub-query in it, or a `LIMIT` and offset of more than a million), or that joins, holds the rows that meet its condition, and a statement that keeps many of them is refused by `memory-limit`.
 - **What has to be held is limited as now:** `max-rows`, `max-answer`, `statement-timeout` and `memory-limit` apply to what a
   statement collects: the rows that are kept count for `memory-limit` (checked as they are copied, so a statement that would go
   over stops early), and a statement that runs too long is stopped.
