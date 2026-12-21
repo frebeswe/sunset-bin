@@ -65,6 +65,18 @@ local `sunset` then connects to the server instead (section 9.2).
   session 3 (alice-laptop)", and is the value `CLIENT_ID` when no registered client certificate says more.
 - At most 32 sessions at the same time by default; `max-sessions` (1 to 5 000) raises it for a server with many clients.
 - A session belongs to the token that opened it (`docs/contexts.md`, section 4.3).
+- **`SHOW SESSIONS`** and **`SELECT ... FROM $session`** say who is logged in. `$session` is a table of the server, like `$log`: it
+  needs no `USE`, is read with a plain `SELECT` (`WHERE`, `ORDER BY`, `GROUP BY`, `LIMIT`; not joined, not written), and
+  `DESCRIBE $session` lists its columns. A row for each open session: `id`, `client` (the name given at login), `token` (the id of
+  the token that opened it) and `label`, `address`, `client_id` (the registered client of its certificate), `context` (`ALL` for the
+  administrator) and `mode` (`write` or `read`), `state` (`idle`, `running` while a statement of it is being run in another thread,
+  `waiting` for a lock), `waits_for` (the session that holds the lock, or is first in the queue, when it waits), `open_s` (seconds
+  since it was opened), `idle_s` (seconds since it last did anything), `locks` (the cells it has locked), `transaction` (`yes` or
+  `no`) and `mine` (`yes` for the session that asks). What a session has not got (no token, no address) is NULL. The administrator
+  (a viewer too) sees every session; any other session sees **only those of its own token**, so that several users of one
+  application, that log in with the same token, can see each other and nobody else. Give each of them a `client` name of its own
+  (`alice-laptop`, `till-3`): it is what the locks, the log and the messages say about a session. The local shell has no
+  sessions, and the table is empty there.
 
 The owner of a lock is the **session**, not the TCP connection, so a client may reconnect or open a new connection without
 losing its locks, and a client that disappears loses them after the timeout.
