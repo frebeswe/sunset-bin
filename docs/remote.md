@@ -849,7 +849,7 @@ its requests go one after the other, since a session may have one request in fli
   width that is left, with **Help** and the **Shell** (the command line of sunset in the page) as palettes on the right, open when the window is at least
   1 100 px wide; **Trace** (the statements that the page sends) takes the place of the Shell when it is opened. The header shows the
   context and the computer of the server with its platform (`malta · Linux`; the name of the page address alone can be a tunnel).
-- **Inside the frame** come the database, the transactions and the context, then seven tabs: **Statement**, **Job queue**, **Locks**, **Backups**, **Log**, **Database info** and **Server settings**. The chooser of the database has the names only (the level of the transactions of a database is under **Database info**).
+- **Inside the frame** come the database, the transactions and the context, then eight tabs: **Statement**, **Job queue**, **Locks**, **Sessions**, **Backups**, **Log**, **Database info** and **Server settings**. The chooser of the database has the names only (the level of the transactions of a database is under **Database info**).
   An error from the row above them goes to the Statement tab, where it is shown.
 - **The Statement tab** has the groups **Tables**, **Lists** and **Views**, each with its chips and its `+ New table`,
   `+ New list` or `+ New view`, and the boxes **Join on click** and **Read**. A group shows its chips on three rows; when there are more, the third row
@@ -909,6 +909,11 @@ its requests go one after the other, since a session may have one request in fli
 - **The Locks tab** has the answer of `SHOW LOCKS` (table, key, column, client, seconds, and whether the lock
   is the session's own). It is asked again after every `LOCK`, `UNLOCK`, `UPDATE`, `DELETE` and `DROP` of the page and every five seconds,
   as a background request that does not stop the page from being used. Both happen only while the tab is shown.
+- **The Sessions tab** has the answer of `SHOW SESSIONS` (section 3): id, client, token, address, context, mode, state, who it waits
+  for, how long it has been open and quiet, its locks, whether it has a transaction, and whether it is the session of the page. A
+  session that waits for a lock is marked, and the message says how many wait. It does not depend on the database that is chosen.
+  The administrator sees every session, any other token those of its own token. It is read every five seconds while the tab is shown
+  (not in the Trace); **Refresh** reads it at once, puts the statement in the Trace and says when it was read.
 - **The Job queue tab** has the jobs of the database, with the seconds that the last run took, Run, Pause or Resume and Cancel,
   their statements and latest runs, and **Create the queue** and **+ New job** (`docs/queue.md`, section 7).
 - **The Database info tab** is what the server knows of the chosen database, in groups, read again every 30 seconds while it is shown (those reads are not in the Trace). The button **Refresh** reads it at once, puts the statements in the Trace (with *Show reads*), and says under the title when it was read (`Read 10:54:22.`, UTC), also when nothing has changed:
