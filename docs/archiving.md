@@ -171,6 +171,16 @@ SELECT o.id, c.name FROM orders INCLUDING ARCHIVE o INNER JOIN customer c ON c.i
   cost, and a `SELECT *` does not start to read tens of gigabytes the day a rule is set up.
 - **A view** is the text of a `SELECT` and says what it says; a view that is to include the archive has the words in its text.
   A writable view does not change archived rows (section 5).
+- **`ROW_ARCHIVED`** says which rows are which: a column that no table has to have (a column of that name is that column), `'yes'`
+  for a row of the archive and `'no'` for a live one, in the items, in `WHERE`, `ORDER BY` and `GROUP BY`. In a join
+  `o.row_archived` is the one of the table of `o`, and `row_archived` alone is `'yes'` when any of the joined rows is archived
+  (it cannot be in an `ON` without the name of its table). Like `ROW_CONTEXT` it is NULL for a row that is of no table (a group, a
+  value of a list). `SELECT *` does not include it.
+
+```sql
+SELECT *, row_archived FROM orders INCLUDING ARCHIVE WHERE customer_id = 7;
+SELECT row_archived, COUNT(*) FROM orders INCLUDING ARCHIVE GROUP BY row_archived;
+```
 
 ### 4.2 How the archive is read
 
