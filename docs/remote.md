@@ -857,7 +857,7 @@ its requests go one after the other, since a session may have one request in fli
   with **Join on click** ticked it joins it to the `SELECT` that is there (`docs/joins.md`, section 6). **Read** says which rows of a table that `SELECT`
   reads: the live rows (to start with, and as a `SELECT` always reads), the live and the archived rows (`INCLUDING ARCHIVE`) or the archived rows only
   (`ONLY ARCHIVE`, `docs/archiving.md`, section 4.1); the words go after the name of the table, in a join after the name of the joined table too, and in
-  the template **select**, and not for a list or a view. A table that has rows in an archive has a dashed chip, whose tip says how many rows and segments. In the answer of a `SELECT` of rows that reads the archive, the rows that are in it have a dashed line and are greyed, the message says how many of them there are, and they cannot be locked or changed (the page asks for `ROW_ARCHIVED` for it, `docs/archiving.md`, section 4.1, and does not draw the column). The chip **Hide** beside the title of the frame hides the tabs (**Statement**, **Job queue** and the rest) and these groups, so that the tabs
+  the template **select**, and not for a list or a view. A table that has rows in an archive has a dashed chip, whose tip says how many rows and segments. In the answer of a `SELECT` of rows that reads the archive, the rows that are in it have a dashed line and are greyed, the message says how many of them there are, and they cannot be locked or changed (the page asks for `ROW_ARCHIVED` for it, `docs/archiving.md`, section 4.1, and does not draw the column). Where the rows of a table can be addressed by their key, each row of the archive has a button **Unarchive** that brings it back (`UNARCHIVE`). The chip **Hide** beside the title of the frame hides the tabs (**Statement**, **Job queue** and the rest) and these groups, so that the tabs
   of the SQL editor take their place and there is more room for it; it then says **Show**, which brings them back. It is for the **Statement** tab: on another tab it is dimmed and nothing is hidden, and
   the choice is there again when you come back. It stays so while the page is open, and a new page starts with everything shown. Below are the tabs:
   - **SQL editor** has templates for the chosen table, the statement box (its grey example, a `SELECT` of the first table, is written in
@@ -871,7 +871,11 @@ its requests go one after the other, since a session may have one request in fli
     have a plan.
   - **Definition** is the structure of a table (with a line on what it has in an archive, when it has rows there or a rule: how many rows in how many
     segments, what they take on disk, the live rows and the rule) with its forms, the values and settings of a list, or the `SELECT` of a view to change
-    (`ALTER VIEW ... AS`), a new name and *Drop*. It is for the administrator, and for a list also for a client that may write it. The
+    (`ALTER VIEW ... AS`), a new name and *Drop*. Under the line of the archive is a box **Rows of the archive: WHERE** (empty: every
+    row) with **Archive rows**, **Bring back** and **Purge**, which run `ARCHIVE`, `UNARCHIVE` and `PURGE ARCHIVE`
+    (`docs/archiving.md`, section 5): the first click counts the rows that the condition picks and asks with that number, the second
+    runs the statement, and a condition that picks nothing says so. It is not there for a viewer or in a context that is read only.
+    It is for the administrator, and for a list also for a client that may write it. The
     forms of `+ New table`, `+ New list` and `+ New view` are shown here too.
   - **DDL info** shows how the chosen object is declared, as statements and nothing else, with an empty line between them. For a table:
     the `CREATE LIST` of the lists that its columns use, `CREATE [SHARED] TABLE` with the columns, `ALTER TABLE ... ADD PRIMARY KEY`, a
