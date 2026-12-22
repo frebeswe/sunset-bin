@@ -67,7 +67,8 @@ more than `LONG_READ_ROWS`, 20 000 rows, about 1 ms. The estimate is:
   estimate, since the rows that meet it may be few;
 - 0 for `COUNT(*)` with no condition, since the number is known;
 - for joins, groupings, views and sub-queries, the rules of those documents (`docs/joins.md`, section 3.3;
-  `docs/grouping.md`, section 3; `docs/views.md`, section 4; `docs/subqueries.md`, section 3.5).
+  `docs/grouping.md`, section 3; `docs/views.md`, section 4; `docs/subqueries.md`, section 3.5), and for the archive of a
+  table `docs/archiving.md`, section 4.3.
 
 `EXPLAIN`, `SHOW`, `DESCRIBE`, a `SELECT` with no table, a statement of a session that has ended, and one for a
 database that is not open (the ordinary way opens it) are short. A statement in an open transaction runs on the engine
@@ -171,6 +172,9 @@ that had to be made safe:
    no statement reaches.
 6. **A read takes no lock on a cell** (`exec_select` does not look at the sessions' locks), so a reader reads nothing in
    the lock tables.
+7. **The files of an archive are read at a position** (`plat_pread`, a read that does not move the position of the file),
+   so that two readers, or the threads of one grouping over an archive (`docs/archiving.md`, section 4.3), can read one
+   segment at the same time. A segment is never written after it is made.
 
 ## 4. The setting
 

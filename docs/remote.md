@@ -874,7 +874,11 @@ its requests go one after the other, since a session may have one request in fli
     (`ALTER VIEW ... AS`), a new name and *Drop*. Under the line of the archive is a box **Rows of the archive: WHERE** (empty: every
     row) with **Archive rows**, **Bring back** and **Purge**, which run `ARCHIVE`, `UNARCHIVE` and `PURGE ARCHIVE`
     (`docs/archiving.md`, section 5): the first click counts the rows that the condition picks and asks with that number, the second
-    runs the statement, and a condition that picks nothing says so. It is not there for a viewer or in a context that is read only.
+    runs the statement, and a condition that picks nothing says so. Below it is the rule of the archive: a box for the condition and one for the
+    schedule (empty: `DAILY AT 03:00`), **Set the rule** and **Remove the rule** (`ALTER TABLE ... SET ARCHIVE WHERE ... [schedule]` and
+    `SET ARCHIVE OFF`, `docs/archiving.md`, section 7.2). The boxes hold the rule that the table has, to change it; **Set the rule** counts
+    the rows that the condition picks now (they move at the next run) and asks with that number, and a database that has no queue says so
+    (`INIT QUEUE` makes it, on the page of **Job queue**). It is not there for a viewer or in a context that is read only.
     It is for the administrator, and for a list also for a client that may write it. The
     forms of `+ New table`, `+ New list` and `+ New view` are shown here too.
   - **DDL info** shows how the chosen object is declared, as statements and nothing else, with an empty line between them. For a table:

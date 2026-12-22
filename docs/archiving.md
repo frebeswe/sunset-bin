@@ -236,7 +236,7 @@ The archive is a source of rows that the statement reads beside the live rows, w
   `LIMIT` with no `ORDER BY` stops at the rows it needs. Only the rows that can be in the answer are copied, which for a table of 150 000
   rows of 15 KB was 2.3 GB for each such statement.
 - **A scan that is not grouped keeps its rows:** a statement that selects the rows themselves and that the two bullets above do not cover (a `DISTINCT`, an
-  `ORDER BY` with a sub-query in it, or a `LIMIT` and offset of more than a million), or that joins, holds the rows that meet its condition, and a statement that keeps many of them is refused by `memory-limit`.
+  `ORDER BY` with a sub-query in it, or a `LIMIT` and offset of more than a million) holds the rows that meet its condition, and a statement that keeps many of them is refused by `memory-limit`.
 - **What has to be held is limited as now:** `max-rows`, `max-answer`, `statement-timeout` and `memory-limit` apply to what a
   statement collects: the rows that are kept count for `memory-limit` (checked as they are copied, so a statement that would go
   over stops early), and a statement that runs too long is stopped.
@@ -245,11 +245,49 @@ The archive is a source of rows that the statement reads beside the live rows, w
   tables of the join are read as they are. The table in memory has no index, so the `ON` of that table is joined by a hash. A
   part of the `WHERE` of a table that is on the outer side of a join is not of the table (it is tested after the join), and then
   every block of its archive is read. A subquery or a `WITH` that has the modifier is read in the same way as a `SELECT` of its own.
+- **The first table of a join is read a chunk at a time.** When the modifier is on the first table of the join and no join of the
+  statement is a `RIGHT` or a `FULL JOIN` (each needs every row of the first table to say which rows of its own table were found),
+  the live rows that the part of the `WHERE` of that table finds and then the archived rows that meet it are put in a table in
+  memory of 16 384 rows (131 072 when the read threads may divide the join) at a time. Each chunk is joined to the other tables,
+  which are made ready once (their index, or the hash of their rows) and only read, and the table is dropped. The joined rows of a
+  chunk are put in their groups when the statement groups, so that what is held is a chunk, its joined rows and the groups
+  (`SELECT c.name, SUM(o.amount) FROM orders INCLUDING ARCHIVE o INNER JOIN customers c ON ... GROUP BY c.name` over an archive
+  that is bigger than the memory). With a `LIMIT` and no `ORDER BY`, `DISTINCT` or `WHERE` on the joined rows the reading ends when
+  the joined rows number the offset and the limit. Any other statement keeps all its joined rows, as every join does, but the
+  archive itself is not held beside them. The answer, and the order of the rows, are those of the same statement over the table in memory;
+  the sums of REAL numbers can differ in the last digits, as the chunks of the joined rows are not the same. A table with the
+  modifier that is not the first (it is joined by a hash of its rows in memory), or a join with a `RIGHT` or a `FULL JOIN`, is
+  read into memory as before. `EXPLAIN` says "a chunk at a time" for the first table.
 - **The answer is the same** whatever is archived: a row that is archived and read by `INCLUDING ARCHIVE` is the row that it was,
   with the context that it had, seen by the same contexts (section 6.4).
 - **`EXPLAIN` says** how many segments and blocks were not read because of the zone maps and the Bloom filters.
 
-### 4.3 What a read costs
+### 4.3 Read threads
+
+A long read that groups (section 4.2, "A statement that groups is fed a chunk at a time") is divided among the read threads
+(`docs/parallel-readers.md`) when the server has them (`read-threads`). The archive of the table is cut into units of blocks, each
+of about 16 384 rows (`SCAN_CHUNK_ROWS`; a unit never spans two segments, and the blocks that the zone maps leave out are not in
+one). A thread that takes a unit reads its blocks, leaves out the rows that the condition and the contexts do not allow, and puts
+the rest in groups of its own; the groups of the units are merged into the groups of the live rows in the order of the units, 32
+units at a time, so that what is held is the groups of one wave and not of the whole archive. The blocks are read with a read at a
+position of the file (`plat_pread`), which any number of threads can do on one file, and the reads do not take a lock.
+
+The answer is the one of one thread, with these exceptions that are not divided and are read as before: a statement with a `SUM` or an
+`AVG` of REAL numbers (the sum of REALs is made chunk by chunk, and the chunks of the rows that meet the condition are not the units),
+one with a condition, a `GROUP BY` expression or an aggregate that a thread cannot work out as another would (`RANDOM()`, a
+sub-query that has not been answered), a statement that is not a long read, and an archive of fewer than two units. What
+decides that a statement is a long read is the number of rows that it looks at: the live rows, and for a scan (no index to find the rows
+by) the rows of the archive too, so a `GROUP BY` over an archive of a hundred million rows is read on a reader thread and not
+on the thread of the engine, which the other clients wait for. A lookup by key in the archive is short.
+
+The first table of a join that is read a chunk at a time (section 4.2) is read by one thread, a chunk of 131 072 rows at a time, and the
+chunk is joined to the other tables by the read threads, as a join in memory is (`docs/joins.md`). A scan that gives its rows (no
+grouping) is read by one thread.
+
+`make bench-archive` measures it (2 000 000 rows, half of them archived; `GROUP BY pair` with `COUNT`, `SUM` of an INT and `MAX`, on a
+machine with 16 cores): 669 ms on one thread, 185 ms with 2 read threads, 134 ms with 4 and 94 ms with 8.
+
+### 4.4 What a read costs
 
 Reading a row of the archive by its key is one read of a block (about 64 KB) from the file, usually from the cache of the
 operating system, and the decompressing of that block. It is much slower than a lookup in memory (a few microseconds) and is not
@@ -475,8 +513,7 @@ one thread, no server, one machine with 16 cores and a file cache that holds it 
 What the numbers say: a lookup in the archive is thirty times that of a live row and still well under a millisecond; the cost of a
 scan is the copying of the rows that pass the condition into the batch (a condition that finds nothing takes 49 ms over the million,
 one that finds a fifth takes 330 ms), not the reading and the decompressing of the blocks. A `COUNT(*)` with no condition is read from
-the footers (21 us); with a condition every row that is tested is read. A scan is one thread; the read threads of the live rows
-(`docs/parallel-readers.md`) do not divide an archive.
+the footers (21 us); with a condition every row that is tested is read. A scan that groups is divided among the read threads (section 4.3); one that gives its rows is one thread.
 
 - **How well rows compress with the form that is built.** The blocks of a table of 6 000 rows of five columns that repeat (a pair,
   a date, a price, a text of 50 values) are 6 times smaller (65 KB to 10 KB); the whole file, with its lists for the primary key and
