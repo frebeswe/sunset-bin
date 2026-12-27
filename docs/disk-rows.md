@@ -16,9 +16,9 @@ with many small rows (those are packed: `src/rowpack.c`) but the ones with large
 
 A **table on disk** has its rows only in its file. The file is mapped into memory, read only, and a row is a place in the
 mapping: reading a value is reading the bytes where they lie. The operating system decides what of the file is in memory, so a
-row that is not read takes no memory and a row that is read often stays in the cache of the system. What stays in memory is the
-list of the rows (40 bytes for each) and the index of the contexts (24 bytes for each): what finds a row, nothing that is in it. The indexes
-of the table are on disk too (`docs/disk-indexes.md`).
+row that is not read takes no memory and a row that is read often stays in the cache of the system. Nothing stays in memory for each
+row: the list of the rows (`docs/disk-rowlist.md`), the index of the contexts (`docs/disk-contexts.md`) and the indexes of the
+table (`docs/disk-indexes.md`) are in files too.
 
 It is chosen for each table, by a statement, and can be undone:
 
@@ -35,7 +35,7 @@ changes is where a row is, and so what a read of a row that is not in the cache 
 A table on disk has the line `storage disk` after its `table` line (`docs/storage.md`, section 3.1). A program from before this
 stops at a catalog that has it, as for every new kind of line, and so does not read a file that it cannot.
 
-`SHOW MEMORY` tells the memory of the rows as always (the list of the rows and the rows that are not mapped yet: section 4.3), and
+`SHOW MEMORY` tells the memory of the rows as always (the rows that are not mapped yet: section 4.3), and
 for each table on disk a row of kind `disk`: its name, its rows, and the bytes of its file. That row is not in the total of the
 memory; it is what the table takes on disk, and what the system may keep in memory.
 
@@ -211,8 +211,6 @@ stop at any moment leaves the table whole in one form or the other.
 - **Reading a row without a mapping** (`pread`), for a system that cannot map the file.
 - **Compaction while the database is open**, as for every table (`docs/storage.md`, section 11): a table on disk that is changed
   a lot has a file with dead records until it is closed.
-- **The list of the rows on disk.** The indexes and the index of the contexts are on disk with the table (`docs/disk-indexes.md`,
-  `docs/disk-contexts.md`), but the list of the rows, which finds a row, is in memory as ever.
 - **Telling the system what will be read** (`madvise`), for a scan or for a row that is read soon.
 
 ## 11. Tests

@@ -29,9 +29,9 @@ work as they do. What changes is where an entry is, and so what a search of an i
 no statistics: the size of a stretch of an index is still known exactly by two searches.
 
 **What stays in memory** for a database that is all on disk: the catalog and the contexts, the lists, the views and the queue
-(what the catalog holds), and for each table the list of its rows, the index of its contexts and, for each index, a list of its
-blocks (about 40 bytes for each 512 entries). The list of the rows and the index of the contexts are not moved by this document
-(section 10).
+(what the catalog holds), and for each table, for each of its indexes, for its index of the contexts and for the list of its rows, a list of its
+blocks (about 40 bytes for each 512 entries). The index of the contexts and the list of the rows are moved by `docs/disk-contexts.md`
+and `docs/disk-rowlist.md`.
 
 ## 2. The file
 
@@ -203,10 +203,8 @@ by a key that is added (`ADD PRIMARY KEY`, `ADD FOREIGN KEY`), by a change of th
 
 ## 10. Not included
 
-- **The list of the rows.** It stays in memory: 40 bytes for each row. The index of the contexts is on disk with the table now, in the
-  same kind of file with no key (`docs/disk-contexts.md`); the list of the rows is a
-  different thing, the place where every `Row` is, and it is read by every statement. Moving them is what remains for a table to have
-  only the catalog in memory.
+- **The list of the rows.** It is on disk with the table now, in a file of this kind with another entry (`docs/disk-rowlist.md`), and the
+  index of the contexts is too (`docs/disk-contexts.md`); a table on disk has no memory for each row.
 - **A build that needs no more memory than a block** (sorted pieces written to files and merged). The build is in memory (section 6).
 - **Changing an index while it is built** (`CREATE INDEX` that lets the table be written meanwhile).
 - **Compaction of an index while the database is open**, as for every file (`docs/storage.md`, section 11): the garbage of the texts is cleared when the index is saved if it is much; the blocks that are not full are not.

@@ -40,7 +40,7 @@ table can have either, both or none, and neither needs the other.
 | Does a plain `SELECT` see them | Yes, nothing changes | No: `INCLUDING ARCHIVE` or `ONLY ARCHIVE` has to be written |
 | May they be changed | Yes: `UPDATE`, `DELETE`, transactions as always | No: they are moved back (`UNARCHIVE`) or purged (`PURGE ARCHIVE`) |
 | What they take on disk | As much as in memory, not compressed | A third to a fifth of that: the segments are compressed |
-| What they take in memory | The list of the rows (40 bytes each) and the index of the contexts (24 bytes each) | A directory of the segments, nothing for each row |
+| What they take in memory | For a table in memory the list of the rows (40 bytes each) and the index of the contexts (24 bytes each); for a table on disk nothing for each row | A directory of the segments, nothing for each row |
 | What a read costs | A page that the system has in its cache is a read in memory; one that it has not is a read from the file | A block is found by its zone map and Bloom filter, read and decompressed |
 | What the application changes | Nothing | `INCLUDING ARCHIVE` in the statements that have to reach old rows |
 

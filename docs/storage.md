@@ -14,7 +14,7 @@ A database is held **in memory** while it is open: every row of every table, and
 rows of a stored table are kept packed, one block of memory for the values of a row, and an index keeps the texts of its keys once:
 `src/rowpack.c` and `src/strpool.c`. On a table of a million rows with ten columns and two indexes that is 330 MB, where the
 values as plain `Value`s with an allocation for each text took 575 MB.) A table can instead keep its rows in its file, which
-is mapped into memory (`docs/disk-rows.md`): only the list of its rows and its indexes are held then. The design follows from
+is mapped into memory (`docs/disk-rows.md`): its indexes, its contexts and the list of its rows are in files too (`docs/disk-rowlist.md`). The design follows from
 that:
 
 - **Nothing that was answered is lost.** A statement that changes rows is written to its table file and synced before it is
@@ -51,7 +51,8 @@ The format of the files is little endian throughout. A database can hold as much
     ├── journal          # a transaction that was being made lasting (only after a crash)
     ├── <table>.tbl      # the rows of a table (binary); the name is the table's, or another (section 3.4)
     ├── <index>.idx      # an index (binary, a cache); the name is the index's, or another
-    └── <table>.ctx      # the index of the contexts of a table on disk (a cache; docs/disk-contexts.md)
+    ├── <table>.ctx      # the index of the contexts of a table on disk (a cache; docs/disk-contexts.md)
+    └── <table>.rows     # the list of the rows of a table on disk (a cache; docs/disk-rowlist.md)
 ```
 
 - **Names are checked.** The name of a database, a table and an index is `a-z`, `0-9` and `_`, so an SQL statement cannot make a
@@ -490,8 +491,8 @@ each restart (section 12).
 - Giving the files another name without writing a table again (a hard link or a rename, which a crash can leave half done).
 - Names of files that are chosen for a whole database in another way than 16 random characters.
 - Hiding the journal of a transaction that is being committed (`journal`): it is in the directory for the moment of a COMMIT only.
-- Databases larger than memory: a table can be read from its file (`docs/disk-rows.md`), but the list of its rows and its
-  indexes are in memory.
+- Databases larger than memory beyond what a table on disk gives: the catalog, the contexts, the lists, the views and the queue are
+  in memory (`docs/disk-rowlist.md`, section 1).
 - Compaction while the database is open, or by statement; it happens when a database is closed.
 - Saving an index file as the data changes.
 

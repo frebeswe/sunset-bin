@@ -9,8 +9,8 @@ files of a database in `docs/storage.md`.
 ## 1. Purpose and scope
 
 The index of the contexts is the list of `(stamp, row id)` that lets a statement with no key to search for read the rows of its own
-context and not the whole table. It is 24 bytes for each row, and it is the one thing besides the list of the rows (40 bytes for
-each) that a table on disk still keeps in memory for every row. A table of ten million rows takes 240 MB for it, whether anyone
+context and not the whole table. It is 24 bytes for each row, and it was one of the two things (with the list of the rows, 40 bytes for
+each, which `docs/disk-rowlist.md` moves) that a table on disk kept in memory for every row. A table of ten million rows takes 240 MB for it, whether anyone
 reads it or not. This document moves it to the disk, for a table that is on disk.
 
 There is no new setting: **the index of the contexts is where the table is**. `ALTER TABLE t SET STORAGE DISK` puts it in a file with
@@ -101,7 +101,7 @@ restored or copied database builds it again at its first start.
 
 ## 7. Not included
 
-- **The list of the rows** (40 bytes for each row). It is the next step and a larger one: `docs/disk-rows.md` section 10.
+- **The list of the rows** (40 bytes for each row): `docs/disk-rowlist.md`.
 - **A statement that reads the contexts of a table in blocks it can skip** (the file is read one block at a time already, as for any
   index).
 - **A setting for this index alone.**
