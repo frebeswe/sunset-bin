@@ -103,7 +103,7 @@ the highest there, ends it until the index is built again, which happens when th
 ### 3.6 The index of the stamps
 
 Every table also has an index of the stamps of its rows, `(stamp, row id)` in blocks like the others, held in memory only
-(`src/stampix.c`, `docs/contexts.md`, section 7). It is what lets a statement with no key read only the rows of the contexts that it
+(`src/stampix.h`, `docs/contexts.md`, section 7). It is what lets a statement with no key read only the rows of the contexts that it
 sees (section 5.9), and what makes the number of rows of a context known without a pass.
 
 ## 4. Choosing an index

@@ -50,7 +50,8 @@ The format of the files is little endian throughout. A database can hold as much
     ├── views            # text: the views (only if it has any)
     ├── journal          # a transaction that was being made lasting (only after a crash)
     ├── <table>.tbl      # the rows of a table (binary); the name is the table's, or another (section 3.4)
-    └── <index>.idx      # an index (binary, a cache); the name is the index's, or another
+    ├── <index>.idx      # an index (binary, a cache); the name is the index's, or another
+    └── <table>.ctx      # the index of the contexts of a table on disk (a cache; docs/disk-contexts.md)
 ```
 
 - **Names are checked.** The name of a database, a table and an index is `a-z`, `0-9` and `_`, so an SQL statement cannot make a

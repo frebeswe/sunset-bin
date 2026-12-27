@@ -211,8 +211,8 @@ stop at any moment leaves the table whole in one form or the other.
 - **Reading a row without a mapping** (`pread`), for a system that cannot map the file.
 - **Compaction while the database is open**, as for every table (`docs/storage.md`, section 11): a table on disk that is changed
   a lot has a file with dead records until it is closed.
-- **The list of the rows and the index of the contexts on disk.** The indexes are on disk with the table (`docs/disk-indexes.md`), but the
-  list of the rows and the index of the contexts, which find a row, are in memory as ever.
+- **The list of the rows on disk.** The indexes and the index of the contexts are on disk with the table (`docs/disk-indexes.md`,
+  `docs/disk-contexts.md`), but the list of the rows, which finds a row, is in memory as ever.
 - **Telling the system what will be read** (`madvise`), for a scan or for a row that is read soon.
 
 ## 11. Tests

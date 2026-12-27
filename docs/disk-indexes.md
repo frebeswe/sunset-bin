@@ -203,8 +203,8 @@ by a key that is added (`ADD PRIMARY KEY`, `ADD FOREIGN KEY`), by a change of th
 
 ## 10. Not included
 
-- **The list of the rows and the index of the contexts.** They stay in memory: 40 and 24 bytes for each row. The index of the contexts
-  (`src/stampix.c`) has the same blocks as an index and can use the same file and the same code, with no key; the list of the rows is a
+- **The list of the rows.** It stays in memory: 40 bytes for each row. The index of the contexts is on disk with the table now, in the
+  same kind of file with no key (`docs/disk-contexts.md`); the list of the rows is a
   different thing, the place where every `Row` is, and it is read by every statement. Moving them is what remains for a table to have
   only the catalog in memory.
 - **A build that needs no more memory than a block** (sorted pieces written to files and merged). The build is in memory (section 6).

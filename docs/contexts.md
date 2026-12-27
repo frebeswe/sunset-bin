@@ -510,8 +510,9 @@ that were written without a context get one, and how a client with access to two
   sees, which the index of the contexts knows, and reads the rows when that is cheaper. A session in a leaf context skips the
   look through the catalog. `EXPLAIN` shows the plan that is used.
 - **Every table also has an index of the stamps**, a sorted list of `(stamp, rowid)` in blocks of at most 512 entries, like an
-  ordinary index (`src/stampix.c`). It lives in memory only: it is built when the table is loaded, kept up to date by every
-  insert, `MOVE` and delete, and never written to a file. A statement that has no key to search for reads the rows of the
+  ordinary index: it *is* an index with no columns (`src/stampix.h`, over `src/index.c`). It lives in memory: it is built when
+  the table is loaded and kept up to date by every insert, `MOVE` and delete. For a table on disk it is in a file of its own,
+  `<table>.ctx`, as the indexes of the table are (`docs/disk-contexts.md`). A statement that has no key to search for reads the rows of the
   contexts that it sees through it, and not the whole table: `scan_by_context` collects the row ids of those contexts, sorts
   them into row id order and looks the rows up. It is not used when the administrator is in `ALL` (everything is seen), or
   when the contexts hold half of the table or more (reading the table is as quick). A delete takes its rows out of the index
