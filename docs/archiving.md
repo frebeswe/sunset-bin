@@ -280,8 +280,13 @@ decides that a statement is a long read is the number of rows that it looks at: 
 by) the rows of the archive too, so a `GROUP BY` over an archive of a hundred million rows is read on a reader thread and not
 on the thread of the engine, which the other clients wait for. A lookup by key in the archive is short.
 
-The first table of a join that is read a chunk at a time (section 4.2) is read by one thread, a chunk of 131 072 rows at a time, and the
-chunk is joined to the other tables by the read threads, as a join in memory is (`docs/joins.md`).
+The first table of a join that is read a chunk at a time (section 4.2) is read by the read threads too, in the units above: a wave
+of as many units as a chunk of 131 072 rows takes is read at the same time, the rows that meet the condition are put in the chunk in the
+order of the units, and the chunk is joined to the other tables by the read threads, as a join in memory is (`docs/joins.md`). The reading
+and the joining are one after the other, each on all the threads. A chunk is joined when it has its rows or more (a wave is not cut), so the
+chunks are not those of one thread: the answer is the same, and the sums of REAL numbers can differ in the last digits, as they can
+between a join over the archive and the same join over the rows in memory. With a `LIMIT` that ends the reading, a row after the last one that is
+needed, in the wave that gives it, is read, and an error in it is an error of the statement, which one thread would not have read.
 
 **A scan that gives its rows** (a `SELECT` of one table with `INCLUDING` or `ONLY ARCHIVE` that does not group, and a table of a join or a
 sub-query that is read into memory) is divided in the same units. A thread that takes a unit reads its blocks and puts the rows that meet
@@ -297,12 +302,14 @@ after the live rows, which is the order of the rows that one thread reads. The a
   would go over stops early, with the rows of a wave held at most;
 - an error is the first in the order of the units. A condition or an `ORDER BY` that a thread cannot work out as another would
   (`RANDOM()`, a sub-query that has not been answered), a statement that is not a long read, and an archive of fewer than two units are read by
-  one thread as before. The first table of a join that is read a chunk at a time is not divided in its reading.
+  one thread as before.
 
 `make bench-archive` measures it (2 000 000 rows, half of them archived; `GROUP BY pair` with `COUNT`, `SUM` of an INT and `MAX`, on a
 machine with 16 cores): 669 ms on one thread, 185 ms with 2 read threads, 134 ms with 4 and 94 ms with 8. A scan that gives its rows (a condition
 on the pair and on `id % 997`, which no zone map helps, 1 000 000 rows in the archive): 261 ms on one thread, 96 ms with 2, 66 ms with 4 and 45 ms
-with 8; `ORDER BY close DESC LIMIT 20`: 244 ms, 100 ms, 73 ms and 52 ms.
+with 8; `ORDER BY close DESC LIMIT 20`: 244 ms, 100 ms, 73 ms and 52 ms. A join whose first table is the archive (5 pairs joined by a hash,
+1 000 000 rows in the archive): with a grouping 297 ms on one thread, and 155, 122 and 99 ms with 2, 4 and 8 read threads (it was 284 ms with 2 and 280 ms
+with 8 when the archive was read by one thread); giving its rows 235 ms, and 96, 67 and 49 ms (it was 241 and 237 ms).
 
 ### 4.4 What a read costs
 
