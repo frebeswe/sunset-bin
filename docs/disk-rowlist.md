@@ -277,3 +277,20 @@ A table of a million rows (an integer key, an integer and a short text), release
 The file of the list is 32 bytes for each row (30.6 MB here), next to the table file (57 MB), the file of the contexts (24 MB) and the file of
 the key (38 MB). The cost of making a row from an entry is not seen in a scan: the scan of a table on disk takes what it took. A table in memory is
 not slower.
+
+With ten million rows (the same table, the program before this against the program after, one run of each):
+
+| | Before | After |
+|---|---|---|
+| Table in memory, ten scans | 8.4 s | 8.1 s |
+| Table in memory, open the database | 4.0 s | 3.6 s |
+| Table on disk, memory of the table (`SHOW MEMORY`) | 641 MB | 1.7 MB |
+| Table on disk, memory of the database | 642 MB | 2.5 MB |
+| Table on disk, open the database | 0.61 s | 0.12 s |
+| Table on disk, ten scans | 5.8 s | 6.0 s |
+| Table on disk, `SET STORAGE DISK` | 7.9 s | 9.0 s |
+
+The file of the list is 320 MB (32 bytes for each row), next to the table file (609 MB), the key (400 MB) and the contexts (240 MB). A table
+on disk is scanned faster than the same table in memory, as before, and the list in a file costs the scan about 4 per cent. What the
+process holds (`resident`, 968 MB before and 586 MB after) is mostly pages of the mapped files that the opening pass has touched; the system takes them
+back when it needs the room, and `SHOW MEMORY` counts none of them as the memory of a table.

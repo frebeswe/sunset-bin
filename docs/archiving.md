@@ -281,11 +281,28 @@ by) the rows of the archive too, so a `GROUP BY` over an archive of a hundred mi
 on the thread of the engine, which the other clients wait for. A lookup by key in the archive is short.
 
 The first table of a join that is read a chunk at a time (section 4.2) is read by one thread, a chunk of 131 072 rows at a time, and the
-chunk is joined to the other tables by the read threads, as a join in memory is (`docs/joins.md`). A scan that gives its rows (no
-grouping) is read by one thread.
+chunk is joined to the other tables by the read threads, as a join in memory is (`docs/joins.md`).
+
+**A scan that gives its rows** (a `SELECT` of one table with `INCLUDING` or `ONLY ARCHIVE` that does not group, and a table of a join or a
+sub-query that is read into memory) is divided in the same units. A thread that takes a unit reads its blocks and puts the rows that meet
+the condition and the contexts in a table of its own; the tables of a wave of 32 units are put in the table of the statement in the order of the units,
+after the live rows, which is the order of the rows that one thread reads. The answer, and the order of its rows, are those of one thread:
+
+- a `LIMIT` with no order stops at the rows it needs: the table is cut at them after each wave, and a unit after the one that gave the
+  last row is not looked at, so an error in it is not an error of the statement, as with one thread (at most one wave is read for nothing);
+- an `ORDER BY` that keeps the best rows (section 4.2) lets each unit keep its best, and the table of the statement is cut down to the best
+  after each wave. A row that a unit leaves out has at least `offset + limit` rows before it in its own unit, so it is not among the best
+  of all, and the worst of the best of a wave is where the units of the next wave begin to leave rows out;
+- the rows that a thread keeps count for `memory-limit` in that thread, and the sum is looked at after each wave, so a statement that
+  would go over stops early, with the rows of a wave held at most;
+- an error is the first in the order of the units. A condition or an `ORDER BY` that a thread cannot work out as another would
+  (`RANDOM()`, a sub-query that has not been answered), a statement that is not a long read, and an archive of fewer than two units are read by
+  one thread as before. The first table of a join that is read a chunk at a time is not divided in its reading.
 
 `make bench-archive` measures it (2 000 000 rows, half of them archived; `GROUP BY pair` with `COUNT`, `SUM` of an INT and `MAX`, on a
-machine with 16 cores): 669 ms on one thread, 185 ms with 2 read threads, 134 ms with 4 and 94 ms with 8.
+machine with 16 cores): 669 ms on one thread, 185 ms with 2 read threads, 134 ms with 4 and 94 ms with 8. A scan that gives its rows (a condition
+on the pair and on `id % 997`, which no zone map helps, 1 000 000 rows in the archive): 261 ms on one thread, 96 ms with 2, 66 ms with 4 and 45 ms
+with 8; `ORDER BY close DESC LIMIT 20`: 244 ms, 100 ms, 73 ms and 52 ms.
 
 ### 4.4 What a read costs
 
@@ -513,7 +530,7 @@ one thread, no server, one machine with 16 cores and a file cache that holds it 
 What the numbers say: a lookup in the archive is thirty times that of a live row and still well under a millisecond; the cost of a
 scan is the copying of the rows that pass the condition into the batch (a condition that finds nothing takes 49 ms over the million,
 one that finds a fifth takes 330 ms), not the reading and the decompressing of the blocks. A `COUNT(*)` with no condition is read from
-the footers (21 us); with a condition every row that is tested is read. A scan that groups is divided among the read threads (section 4.3); one that gives its rows is one thread.
+the footers (21 us); with a condition every row that is tested is read. A scan is divided among the read threads (section 4.3), whether it groups or gives its rows.
 
 - **How well rows compress with the form that is built.** The blocks of a table of 6 000 rows of five columns that repeat (a pair,
   a date, a price, a text of 50 values) are 6 times smaller (65 KB to 10 KB); the whole file, with its lists for the primary key and
