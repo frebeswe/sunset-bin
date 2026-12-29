@@ -88,6 +88,8 @@ rule for the changes (`src/readers.c`, `src/server.c`, `src/api.c`):
 - a **read** may run at any time, on the engine thread or on a reader.
 
 So while a reader runs, nothing is being changed: the rows, the indexes and the catalogs that it reads stand still.
+(This is the rule for a change of the whole server. A change of one table, an `INSERT`, `UPDATE` or `DELETE`, waits only for the reads that touch that table, and runs beside the others:
+`docs/threaded-engine.md`, section 12. What this section says of "a change" and "the count" holds for every other change.)
 Statements by key go on running on the engine thread beside the readers. A change that waits is not treated unfairly: it
 waits for the reads that started before it, and each of them ends by its statement timeout at the latest.
 

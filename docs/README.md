@@ -59,7 +59,7 @@ every setting. The design documents explain what the reference does not.
 |---|---|
 | [io-threads.md](io-threads.md) | Moving sockets, TLS and the reading of requests off the engine thread. |
 | [parallel-readers.md](parallel-readers.md) | Running long reads on threads of their own, beside the engine thread, and keeping changes and reads apart. |
-| [threaded-engine.md](threaded-engine.md) | The search of an `UPDATE` or `DELETE` as a long read, with its change on the engine thread (built), and the proposal for long changes on threads of their own and changes of different tables at the same time (footprints, what a worker needs, what had to be made safe). |
+| [threaded-engine.md](threaded-engine.md) | The search of an `UPDATE` or `DELETE` as a long read, with its change on the engine thread (built), and changes of one table beside the reads of other tables (built: the barrier is a rule about tables), and the proposal for long changes on threads of their own with changes of different tables at the same time (footprints, what a worker needs, what had to be made safe). |
 | [parallel-scans.md](parallel-scans.md) | Dividing one large statement among the read threads that are idle. |
 
 The three documents of speed build on each other in this order, and all three build on [remote.md](remote.md).

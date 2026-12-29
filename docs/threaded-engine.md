@@ -7,9 +7,10 @@ engine thread decides what may start, what a statement that runs in a worker nee
 the setting, and how it is tested. It ends with the decisions and what was left out. Long reads on threads are described in
 `docs/parallel-readers.md`, dividing one statement in `docs/parallel-scans.md`, and the threads of the network in `docs/io-threads.md`.
 
-Two designs are in it. Section 11 describes what runs: an `UPDATE` or `DELETE` that **searches** for a long time and changes few rows has its search made
-as a long read does, and only the change of the rows it found is made on the engine thread; it needs nothing of what section 6 makes safe. Sections 3 to 8
-describe the whole design, which is **not built**: a long change runs in a worker, and changes of different tables run together. Section 1 holds the measurements of both.
+Three designs are in it. Sections 11 and 12 describe what runs. Section 11: an `UPDATE` or `DELETE` that **searches** for a long time and changes few rows has its search made
+as a long read does, and only the change of the rows it found is made on the engine thread. Section 12: a change of one table, made on the engine thread, runs beside the long reads
+and searches that do not touch that table, so that the barrier of `docs/parallel-readers.md` is a rule about tables and not about the whole server. Neither needs what section 6
+makes safe. Sections 3 to 8 describe the whole design, which is **not built**: a long change runs in a worker, and changes of different tables run together. Section 1 holds the measurements of what runs.
 
 ## 1. Purpose and scope
 
@@ -29,11 +30,15 @@ get while the statement runs, as a share of what they get in a quiet second, and
 | `ALTER TABLE ... SET STORAGE DISK` | 135 ms | 1 %, wait 135 ms | 1 %, wait 136 ms |
 | `UPDATE` or `DELETE` of ten rows found by a scan, `read-threads = 0` (one part) | 55 to 59 ms | 3 to 4 % | 4 to 5 % |
 | `UPDATE` or `DELETE` of ten rows found by a scan, `read-threads = 4`, in one part | 18 to 20 ms | 6 to 16 %, wait 20 ms | 6 to 22 %, wait 18 to 20 ms |
-| the same, in two parts (section 11) | 25 to 30 ms | 118 to 126 % (not stopped) | 4 to 11 %, wait 27 to 28 ms |
-| a long read, `read-threads = 0` | 43 to 58 ms | 4 to 16 % | 7 to 16 % |
-| a long read, `read-threads = 4` | 23 to 24 ms | 117 to 123 % (not stopped) | 0 to 16 %, wait 21 to 24 ms |
+| the same, in two parts (section 11), the barrier of every table | 25 to 30 ms | 118 to 126 % (not stopped) | 4 to 11 %, wait 27 to 28 ms |
+| the same, in two parts, a change waits for the tables it meets only (section 12) | 20 to 23 ms | 70 % (not stopped), wait 5 to 6 ms | **64 to 78 %**, wait 4 to 5 ms |
+| a long read, `read-threads = 0` | 39 to 58 ms | 3 to 12 % | 3 to 13 % |
+| a long read, `read-threads = 4`, the barrier of every table | 23 to 24 ms | 117 to 123 % (not stopped) | 0 to 16 %, wait 21 to 24 ms |
+| a long read, `read-threads = 4`, section 12 | 23 to 29 ms | 73 to 81 %, wait 5 ms | **80 to 84 %**, wait 5 ms |
 
-The last row is the barrier of `docs/parallel-readers.md`: a change waits for every long read, of whatever table.
+The rows with the barrier of every table are what `docs/parallel-readers.md` describes: a change waits for every long read, of whatever table. Section 12 replaced it. The reads of the small table keep
+fewer statements than when the changes were held (the changes now use the engine thread and the cores that the reads had to themselves), but nothing waits for more than 6 ms; the statements of the engine thread itself
+(`CREATE INDEX`, the `DELETE` of half of the rows, `ARCHIVE`, `SET STORAGE`) still stop every client, as before.
 
 For that time a read by key of **another** table waits too, though the statement has nothing to do with it. A server whose changes
 are short (the load of the server that was measured: no change over 73 ms in twelve hours) does not need this, and the design is
@@ -203,6 +208,11 @@ cores minus the I/O threads minus one, as now. **Not decided:** whether the name
 | The pool | the one of `read-threads` | a long change is one more long statement; a second setting would have to be told apart from it |
 | The copy of the engine for a change | the same as for a read | the code of a statement reads its session, context and deadline from `Sunset`; a copy is how a read already runs in a thread |
 | A change that searches long and changes few rows | the search runs as a long read and the change on the engine thread; the search counts as a read that runs until its change has been made, and there is one at a time (section 11) | the search is what takes the time (section 1), it is a read already, and the engine thread then does no work that has not been made safe |
+| What a change waits for | the long reads and open searches whose tables it writes, and no others (section 12) | the barrier made every change wait for every read, whatever the table, though the two share nothing |
+| What a read counts the memory from | the memory in use when it was handed over | the count of an index is made from its blocks, which a change on the engine thread writes; walking them from a reader would be a race, and the limit is a limit of kind |
+| What `ended` means | the thread has set it when it is done with the tables; a change does not wait for the engine thread to take the answer | the answer is taken at the next turn; waiting for that would hold a change for a turn that nothing needs |
+| Which changes are table-wise | an `INSERT`, `UPDATE` or `DELETE` of a plain table, of a session with no transaction, in a database with none open and not `ALWAYS`; every other statement has the whole server as its footprint | these are the statements that clients make all the time and whose footprint is cheap and certain; the rest keeps the rule that is now, which is right |
+| The order of held requests | a request never passes a held request that it conflicts with, and passes the others; the two rounds stay, and a long read that the first round holds is not noted | this is the rule of `Api.gate`, for each table; it keeps a stream of reads of one table from holding a change of it for ever, and does not hold the other tables; without the rounds a scan in the middle of a round of writers cut it |
 | What `sunset_memory_used` is | a sum of atomics that is not taken at one moment | the limit is a limit of kind, and an exact sum would need a lock on every insert |
 
 ## 10. Not included
@@ -252,10 +262,11 @@ The list holds positions of rows, and they are only right while the table is not
 
 - **A search counts as a read that runs until its change has been made**, not only until its thread has returned. The server adds the open searches to the reads that the API asks about (`readers_running_hook`), and a change that waits for the reads
   (`wait_for_readers`) makes the change of a search that has ended before it goes on (`readers_wait_hook`). Every change, the jobs of the queue and `POST /v1/contexts` wait for that, as they wait for the reads.
-- **There is one search at a time.** A second `UPDATE` or `DELETE` that would be made in two parts is held, in the order of the requests, until the change of the first has been made (`Api.searching`): its change would otherwise
-  be made on a table that the first had changed. (A table-wise hold would let searches of different tables run together; it is of no use while the barrier of `docs/parallel-readers.md` is for every table.)
+- **A search is held by a search that it meets.** A second `UPDATE` or `DELETE` that would be made in two parts is held, in the order of the requests, until the change of the first has been made if the two touch a table in common (12.3, rule 5): its change would otherwise
+  be made on a table that the first had changed. Searches of different tables run together.
 - **A change that waits ahead of it holds it too** (`Api.gate`): a search is a long read for that rule, so a stream of searches does not keep a change waiting for ever. The statements of its session follow it.
-- **Reads go on**, of every table, also of the table that the search is of: the table stands still until the change.
+- **Reads go on**, of every table, also of the table that the search is of: nothing is written until the change. A long read that began while the search ran may be reading the table still when the
+  search ends, so **the change is made when no read runs that meets it** (12.3, rule 6): it waits in the list of the server until that read has ended, and the reads of its tables that come meanwhile stay behind it.
 
 **When the change cannot be made at once the statement is run in one part.** If the search fails with anything but `ERR_STATEMENT_TIMEOUT` (which is its answer), the statement is asked for again and run the ordinary way, which gives the error it should
 (a search does the checks in another order than a change). If the change finds a cell locked by another session (`SUNSET_WOULD_BLOCK`) nothing has been written, and the statement is asked for again in the same way and waits for the lock as it does now.
@@ -273,7 +284,7 @@ The session is told to run its next statement in one part (`ApiSession.whole`), 
 ### 11.5 What it gives
 
 The search no longer holds the engine thread, so what the engine thread serves goes on: the short reads and the statements by key of every table, and the long reads.
-**Not** given: the barrier is the one that is now, so the changes of **other** tables wait for the search as they wait for a long read, until the table-wise rule of section 3 replaces the barrier.
+The changes of **other** tables are not held by the search either (section 12).
 A change that finds many rows is not helped (11.1).
 
 `make bench-stall`, 1 000 000 rows, `read-threads = 4`, ten rows found by a scan:
@@ -293,6 +304,86 @@ The statement itself takes 5 to 12 ms longer (the hand-over, and the search comp
   at a million, and the answers and the rows after each are the same; `test_search_holds_changes`: while a search runs, a second search and a change are held, the statements of its session follow it, a short read of another session is answered and sees the
   old rows, and the change is made when the search is finished; `test_search_waits_for_a_lock`: a cell locked by another session makes the statement run in one part, wait, and go on after the `UNLOCK`.
 - `tests/test_server.c`: `test_search_of_a_change` with four writers (two search a group and add 1, two add to one row) and a reader at the same time, six rounds, the sums checked at the end, and a session that is closed while its search runs. It runs with the
-  I/O threads and under ThreadSanitizer. `test_long_reads` makes its `UPDATE` and `DELETE` in two parts too.
+  I/O threads and under ThreadSanitizer. `test_long_reads` makes its `UPDATE` and `DELETE` in two parts too. `test_search_with_readers` runs searches of a table while long reads of the same table run, 40 rounds;
+  only ThreadSanitizer sees what is wrong if the change is made while a read scans (the engine thread writes rows that a reader thread reads).
 - The whole suite with 2 read threads and a limit of 1 row (`SUNSET_TEST_READ_THREADS=2`, `make test`) makes every `UPDATE` and `DELETE` with a `WHERE` of more than one row in two parts: `test_server`, `test_backend`, `test_client` and `test_fuzz`.
 - `make bench-stall` is the measurement of 11.5.
+
+## 12. Changes beside reads of other tables
+
+### 12.1 What waited
+
+A change waited until **no** long read ran (`docs/parallel-readers.md`, section 3.2), and so did the change of a search. The tables of the read and of the change were not looked at. The
+measurements of section 1 show the price: while a long read or a search ran on a big table (20 to 30 ms), the changes of **another** small table got 0 to 16 % of what they get in a quiet moment,
+and waited 20 to 28 ms. A short change on the engine thread, of one table, and a read in a thread, of others, do not touch the same data. Section 12 makes the barrier a rule about **tables**.
+
+Only a change that runs on the engine thread beside a read in a thread is at issue: two changes are never run at the same time (section 4), and a short read runs on the engine thread, so it never
+runs beside a change. What is new is a footprint (section 3) for the reads in threads and for the changes that may run beside them, and the rule that tells whether the two meet (`src/footprint.c`).
+
+### 12.2 What a statement touches
+
+A footprint is a set of **names of tables and lists** of one database (a name is kept as `database`, a separator and the name; a view counts for itself and for the tables and lists at the bottom of it), for what a
+statement reads and for what it writes, or one of two flags: it reads something that cannot be named (`all_r`), or it is the **whole server** (`all_w`).
+
+- **A read in a thread** (a long `SELECT`, and the search of an `UPDATE` or `DELETE`) has the tables that it reads: those of its `FROM` and joins, of its sub-queries and `WITH`, of the SELECTs in its `FROM`,
+  of the parts of a `UNION`, and of the views that it names, down to the tables at the bottom (`sunset_read_footprint`); an archive is part of its table. It is worked out when the statement is handed over (a walk of the tree and of the
+  definitions of the views, small beside the estimate of the cost that is made then). A view that does not parse, or is deeper than the engine reads, and a table of the system (`$`), is `all_r`: it meets every writer.
+- **A change that may run beside a read** has the tables that it **writes**: its table, and for a `DELETE` every table that a foreign key can write through it (the tables of the keys that refer to it and cascade, and theirs again:
+  `fk_links_to`; a shared parent never cascades, `docs/lists-and-foreign-keys.md`; a table that cascades into itself ends the walk). What it reads (the parents that it checks, the lists of its columns, the tables of a sub-query in its
+  `WHERE` or `VALUES`, the `SELECT` of an `INSERT ... SELECT`) is in the footprint too, for the order of the changes among themselves; a read of the same table does not meet a read.
+  These statements are an `INSERT`, `UPDATE` or `DELETE` of a plain table (not a view, not `$`, not `BY QUEUE`), of a session that has no transaction, in a database that has none open and is not `ALWAYS` (`sunset_change_footprint`).
+  The search of 11.2 has the same footprint, from the time it is handed over until its change has been made, since the rows that it found are only right while those tables stand still (11.3).
+- **Every other change** (`CREATE`, `DROP`, `ALTER`, `ARCHIVE`, `COPY`, `LOCK`, `MOVE`, `SET`, `BACKUP`, a statement in a transaction, a name that is not a table, the queue, `POST /v1/contexts`, a change through a view) is the
+  **whole server**: it meets every read, and waits until none runs, as it did. A wrong guess costs speed and never an answer: a footprint that is wider than it need be only holds a change that could have gone.
+
+**Two footprints meet** when one writes a name that the other reads or writes, or when one is the whole server and the other touches anything; two reads never meet, and a `SELECT` of no table meets nobody.
+
+### 12.3 Who waits for whom
+
+The API keeps the list of the reads that are open (a long read from its hand-over until it has been answered, a search until its change has been made), each with its footprint and a flag that the thread sets when it has
+ended (`ended`: it is done with the tables, so a change may run though the engine thread has not taken the answer yet). The count that the API asks the server for (`ApiReaderHooks.running`) is used only where a statement
+has to wait for **every** read (a request that waited for a lock and is asked again, the queue, `POST /v1/contexts`): that is the whole server.
+
+1. **A change runs at once** on the engine thread if no read that is open and has not ended reads what it writes, and no search that is open meets it.
+2. **Otherwise it is put aside** (`API_HOLD`) with its session behind it, and the API notes what it touches for the round.
+3. **A request never passes a request that is put aside and that it meets.** A long read or a search that meets one is held behind it, a change is held behind one that it meets (the footprints of section 3: one reads or writes what the other writes).
+   A request that meets none goes on. A short read passes all: it is as if it came first, and it changes nothing.
+4. **When a read has ended**, the held requests are asked again in the order they came, in **two rounds** as before: first the changes go on and every long read stays where it is (`api_retry_begin(api, true)`), then the rest. The
+   list of what the held requests touch is made anew at the start of each round, so that a request meets only those ahead of it. A long read that waits only because of the first round is not noted: a change may pass it
+   (otherwise a scan in the middle of a round of writers of its own table would cut the round: the reason for the two rounds, `docs/parallel-readers.md`, section 3.3).
+5. **A search** is held while its footprint meets that of an open search or of a request that waits ahead of it: searches of different tables run together, and a search of a table that no other search touches is not held by one of another.
+6. **The change of a search** is made when no read that has not ended reads what it writes. If one does when the search ends, the search is kept (`API_FINISH_WAIT`: nothing is done, the job waits in a list of the server, the session stays behind it)
+   and the change is made when that read has ended; the long reads and searches that meet it and come meanwhile are held behind it (rule 3). The engine thread does not wait; the server tries the list again whenever a read has ended.
+
+### 12.4 What a change shares with the reads of other tables
+
+A change writes the rows, indexes, file, stamp index, row list and counters of **its own tables** (the footprint is what keeps a read from them). What it shares with a reader thread that reads **other** tables:
+
+1. **The memory in use** (`sunset_memory_used`) is added up from the rows and indexes of every table of every database, by the reads that check `memory-limit` (`check_memory`). The count of an index is made from its blocks
+   (`index_memory` walks `chunks`), so it is not a number that can be made an atomic. A read in a thread therefore counts from **the memory in use when it was handed over** (`Sunset.mem_base`, taken by the engine thread, which writes
+   nothing then) plus what the read itself takes; it does not walk the tables. The limit is a limit of kind, as section 6 says: a read may go over it by what the changes add while it runs.
+2. **`prepare_reads`** after a change looks at every table, but it writes only to an index whose list of blocks is not ready (`index_prepare`), and that is a table that the change wrote. A table that a read reads is ready.
+3. **The rest** was gone through for a write outside the tables of a statement: the catalog of the contexts changes only with `CREATE CONTEXT` and the like (the whole server), the lock table and the sessions are not read by a read
+   (`docs/parallel-readers.md`, section 3.5, item 6), the log, the group commit and the counters of the server are the engine thread's, and the `sync` of the table files is made on the engine thread. The tests of 12.6 under
+   ThreadSanitizer found nothing else.
+
+Nothing of section 6 beyond this is needed: no statement runs in a worker, so the code of a change is not run in two threads.
+
+### 12.5 What it gives
+
+A client that reads or changes a table that no long read or search touches goes on at its own speed, while a long read, a search, or the change of a search of other tables runs. A change of a table that a read touches waits
+for that read, as before, and what waits does not hold the engine thread. A long change on the engine thread (a `DELETE` of half of a big table) still stops everything while it runs; that is sections 4 and 5.
+`make bench-stall`, 1 000 000 rows, `read-threads = 4` (the table of section 1): the changes of the other small table keep 64 to 84 % of what they get in a quiet second while a long read or a search of `big` runs, and the longest
+wait of any of them is 4 to 5 ms (before: 0 to 16 %, 21 to 28 ms). The reads of the small table keep 70 to 81 %: the changes now take the engine thread and the cores that they had to themselves.
+
+### 12.6 Tests
+
+- `tests/test_footprint.c`: the rule that two footprints meet (two reads never, a writer and a reader of one table, the same name in another database, the whole server, a read of everything), and the footprint of every kind of statement:
+  joins, sub-queries in the items and in the `WHERE`, `UNION`, a `SELECT` as a table, a view of a view, a view of a `UNION`, `WITH`, `$`; an `INSERT`, `UPDATE`, `DELETE` with the parents and the lists that they read; a cascade through two levels and one
+  that reaches itself; and that a view, a table that is not there, `$`, `CREATE`, `ALTER`, `DROP`, `ARCHIVE`, a statement in a transaction and one of a database that runs `ALWAYS` are the whole server.
+- `tests/test_api.c`: `test_tables_meet` (a change of `b` goes while a long read of `a` runs and a change of `a` is held; a request is held behind a held change that it meets and goes past one that it does not; a read through a view and one with
+  a sub-query hold the changes of their tables; a read of a child holds the `DELETE` of its parent and not the `INSERT`; a change that is not of a plain table and a change through a view meet every read),
+  `test_searches_meet` (searches of two tables run together; the change of a search waits for a long read that began meanwhile and the reads of its table stay behind it; a short read goes on), and the earlier tests as they were.
+- `tests/test_server.c`: `test_tables_beside_reads` (changes and searches of `ta` and `tb` and long reads of both at once, with I/O threads and under ThreadSanitizer, the sums checked) and `test_search_with_readers` (the reads and the search of one table).
+  The whole suite under ThreadSanitizer, with 2 read threads and a limit of 1 row for "long" (`SUNSET_TEST_READ_THREADS=2`), is what finds a write that the footprint does not name.
+- `make bench-stall` is the measurement of 12.5.
